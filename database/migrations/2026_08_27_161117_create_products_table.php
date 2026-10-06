@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('category_id')->constrained()->onDelete('cascade');
             $table->string('name'); // Pulsa Tsel 10k, Voucher Three 5GB, Casing, dll
+            $table->string('brand')->nullable(); // Ditulis tanpa ->after('name')
             $table->string('code')->nullable()->unique(); // Barcode barang fisik (opsional)
             $table->string('image')->nullable();
             $table->string('type')->default('digital'); // 'physical' atau 'digital'

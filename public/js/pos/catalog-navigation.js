@@ -4,79 +4,21 @@
 let navLevel = 1;
 let selectedCategory = '';
 let selectedProvider = '';
-let selectedBrand = 'all'; // Menyimpan filter merek aktif
+let selectedHpBrand = '';
+let selectedHpBrandName = '';
+let selectedHpModel = '';
+let selectedAntigoresType = '';
+let selectedBrand = 'all';
 window.selectedProviderTitle = '';
 
 let posCurrentPage = 1;
 let posItemsPerPage = 12;
 let posVisibleProducts = [];
 
-// ==========================================
-// DAFTAR MEREK KHUSUS AKSESORIS
-// ==========================================
-const CABLE_DATA_BRANDS = [
-    { key: 'vivan', name: 'Vivan' },
-    { key: 'robot', name: 'Robot' },
-    { key: 'log-on', name: 'Log-on' },
-    { key: 'oraimo', name: 'Oraimo' },
-    { key: 'roket', name: 'Rocket' },
-    { key: 'olike', name: 'Olike' },
-    { key: 'tecnix', name: 'Tecnix' },
-    { key: 'rapa', name: 'Rapa' },
-    { key: 'luna', name: 'Luna' }
-];
-
-const CHARGER_SET_BRANDS = [
-    { key: 'xiaomi', name: 'Xiaomi / Mi' },
-    { key: 'wellcomm', name: 'Wellcomm' },
-    { key: 'hikaru', name: 'Hikaru' },
-    { key: 'dap', name: 'DAP' },
-    { key: 'oraimo', name: 'Oraimo' },
-    { key: 'log-on', name: 'Log-on' },
-    { key: 'rapa', name: 'Rapa' },
-    { key: 'olike', name: 'Olike' },
-    { key: 'tecno', name: 'Tecno' }
-];
-
-const ADAPTER_HEAD_BRANDS = [
-    { key: 'roket', name: 'Rocket' },
-    { key: 'olike', name: 'Olike' },
-    { key: 'wellcomm', name: 'Wellcomm' },
-    { key: 'vivan', name: 'Vivan' },
-    { key: 'robot', name: 'Robot' },
-    { key: 'oraimo', name: 'Oraimo' },
-    { key: 'samsung', name: 'Samsung' }
-];
-
-const HEADSET_EARPHONE_BRANDS = [
-    { key: 'robot', name: 'Robot' },
-    { key: 'oraimo', name: 'Oraimo' },
-    { key: 'olike', name: 'Olike' },
-    { key: 'wellcomm', name: 'Wellcomm' },
-    { key: 'vivan', name: 'Vivan' },
-    { key: 'tecnix', name: 'Tecnix' },
-    { key: 'dap', name: 'DAP' },
-    { key: 'sony', name: 'Sony' },
-    { key: 'philips', name: 'Philips' },
-    { key: 'log-on', name: 'Log-On' }
-];
-
-const STORAGE_BRANDS = [
-    { key: 'robot', name: 'Robot' },
-    { key: 'vivan', name: 'Vivan' },
-    { key: 'olike', name: 'Olike' },
-    { key: 'toshiba', name: 'Toshiba' },
-    { key: 'v-gen', name: 'V-Gen' }
-];
-
-const POWERBANK_BRANDS = [
-    { key: 'oraimo', name: 'Oraimo' },
-    { key: 'tecnix', name: 'Tecnix' },
-    { key: 'veger', name: 'Veger' },
-    { key: 'vizz', name: 'Vizz' },
-    { key: 'boldwave', name: 'Boldwave' },
-    { key: 'nicol', name: 'Nicol' }
-];
+// AMBIL DATA DARI CONFIG LARAVEL
+const ANTIGORES_HP_MODELS = window.CATALOG_CONFIG?.ANTIGORES_HP_MODELS || {};
+const CASING_HP_MODELS = window.CATALOG_CONFIG?.CASING_HP_MODELS || {};
+const ACCESSORY_BRANDS = window.CATALOG_CONFIG?.ACCESSORY_BRANDS || {};
 
 function togglePriceFilterVisibility(show) {
     let priceFilter = document.getElementById('price_filter_container');
@@ -96,86 +38,78 @@ function togglePriceFilterVisibility(show) {
     }
 }
 
-// 1. DARI LEVEL 1 KE LEVEL 2 (SUB-KATEGORI / PROVIDER)
+function hideAllCatalogViews() {
+    ['view_main_categories', 'view_sub_providers', 'view_hp_brands_grid', 'view_hp_models_grid', 'view_antigores_types_grid', 'view_products_grid'].forEach(id => {
+        let el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    });
+}
+
 function navigateToSubCategory(catType, title) {
     navLevel = 2;
     selectedCategory = catType.toLowerCase();
+    selectedProvider = '';
+    selectedHpBrand = '';
+    selectedHpBrandName = '';
+    selectedHpModel = '';
+    selectedAntigoresType = '';
 
-    document.getElementById('view_main_categories').classList.add('hidden');
-    document.getElementById('view_sub_providers').classList.remove('hidden');
-    document.getElementById('view_products_grid').classList.add('hidden');
-    
+    hideAllCatalogViews();
+    document.getElementById('view_sub_providers')?.classList.remove('hidden');
     togglePriceFilterVisibility(false);
     
     let backBtn = document.getElementById('btn_back_category');
     if (backBtn) backBtn.classList.remove('hidden');
 
     let titleText = document.getElementById('catalog_title_text');
-    if (titleText) {
-        titleText.innerHTML = '<i class="fa-solid fa-list mr-2 text-indigo-600"></i> Pilih ' + title;
-    }
+    if (titleText) titleText.innerHTML = '<i class="fa-solid fa-list mr-2 text-indigo-600"></i> Pilih ' + title;
 
-    let grids = [
-        'sub_cellular_grid', 
-        'sub_ewallet_grid', 
-        'sub_bank_grid', 
-        'sub_handphone_grid', 
-        'sub_aksesoris_grid'
-    ];
-    grids.forEach(g => {
-        let el = document.getElementById(g);
-        if (el) el.classList.add('hidden');
+    ['sub_cellular_grid', 'sub_ewallet_grid', 'sub_bank_grid', 'sub_handphone_grid', 'sub_aksesoris_grid'].forEach(g => {
+        document.getElementById(g)?.classList.add('hidden');
     });
 
     let normalizedType = catType.toLowerCase();
-    
-    if (normalizedType.includes('handphone') || normalizedType === 'hp') {
-        let el = document.getElementById('sub_handphone_grid');
-        if (el) el.classList.remove('hidden');
-    } else if (normalizedType.includes('wallet')) {
-        let el = document.getElementById('sub_ewallet_grid');
-        if (el) el.classList.remove('hidden');
-    } else if (normalizedType.includes('bank') || normalizedType.includes('transfer')) {
-        let el = document.getElementById('sub_bank_grid');
-        if (el) el.classList.remove('hidden');
-    } else if (normalizedType.includes('aksesoris')) {
-        let el = document.getElementById('sub_aksesoris_grid');
-        if (el) el.classList.remove('hidden');
-    } else {
-        let el = document.getElementById('sub_cellular_grid');
-        if (el) el.classList.remove('hidden');
-    }
+    if (normalizedType.includes('handphone') || normalizedType === 'hp') document.getElementById('sub_handphone_grid')?.classList.remove('hidden');
+    else if (normalizedType.includes('wallet')) document.getElementById('sub_ewallet_grid')?.classList.remove('hidden');
+    else if (normalizedType.includes('bank') || normalizedType.includes('transfer')) document.getElementById('sub_bank_grid')?.classList.remove('hidden');
+    else if (normalizedType.includes('aksesoris')) document.getElementById('sub_aksesoris_grid')?.classList.remove('hidden');
+    else document.getElementById('sub_cellular_grid')?.classList.remove('hidden');
 }
 
-// 2. SELEKSI SUB-ITEM / PROVIDER UNTUK MENGAMBIL DAFTAR PRODUK (LEVEL 2 KE LEVEL 3)
 function selectProviderFilter(providerKey, title) {
     let catLower = (selectedCategory || '').toLowerCase();
     let provLower = (providerKey || '').toLowerCase();
 
-    // PENGECEKAN APAKAH TARGET MERUPAKAN BANK, E-WALLET, ATAU PROVIDER PULSA SELULER
-    let isBankOrWalletTarget = (
-        catLower.includes('wallet') || catLower.includes('ewallet') || 
-        catLower.includes('bank') || catLower.includes('transfer') ||
-        ['dana', 'gopay', 'ovo', 'shopee', 'shopeepay', 'linkaja', 'maxim', 
-         'bca', 'bri', 'mandiri', 'bni', 'bsi', 'seabank', 'jago', 'cimb', 'permata', 'danamon', 'btn', 'bpd', 'lainnya'].includes(provLower)
-    ) && !provLower.includes('powerbank') && provLower !== 'pb';
+    let isAntigoresOrCase = provLower.includes('antigores') || provLower.includes('tempered') || 
+                            provLower.includes('hydrogel') || provLower.includes('softcase') || 
+                            provLower.includes('casing') || provLower.includes('case');
 
-    let isPulsaTarget = catLower.includes('pulsa') || catLower.includes('cellular') || catLower.includes('seluler') ||
-                        ['tsel', 'telkomsel', 'isat', 'indosat', 'tri', 'three', '3', 'xl', 'axis', 'smartfren', 'smart', 'by.u'].includes(provLower);
+    if (isAntigoresOrCase) {
+        navLevel = 3;
+        selectedProvider = provLower;
+        window.selectedProviderTitle = title || providerKey;
 
-    // JIKA YANG DIKLIK ADALAH BANK, E-WALLET, ATAU PROVIDER PULSA -> LANGSUNG BUKA MODAL NOMINAL BEBAS
+        document.getElementById('brand_sidebar_container')?.classList.add('hidden');
+        hideAllCatalogViews();
+        document.getElementById('view_hp_brands_grid')?.classList.remove('hidden');
+
+        let titleText = document.getElementById('catalog_title_text');
+        if (titleText) titleText.innerHTML = `<i class="fa-solid fa-mobile-screen mr-2 text-indigo-600"></i> ${window.selectedProviderTitle} - Pilih Merek HP`;
+
+        togglePriceFilterVisibility(false);
+        return;
+    }
+
+    let isVoucherOrPerdana = catLower.includes('voucher') || catLower.includes('vocer') || catLower.includes('perdana') || catLower.includes('kartu');
+    let isBankOrWalletTarget = (catLower.includes('wallet') || catLower.includes('ewallet') || catLower.includes('bank') || catLower.includes('transfer') || ['dana', 'gopay', 'ovo', 'shopee', 'shopeepay', 'linkaja', 'maxim', 'bca', 'bri', 'mandiri', 'bni', 'bsi', 'seabank', 'jago', 'cimb', 'permata', 'danamon', 'btn', 'bpd', 'lainnya'].includes(provLower)) && !provLower.includes('powerbank') && provLower !== 'pb';
+    let isPulsaTarget = !isVoucherOrPerdana && (catLower.includes('pulsa') || ['tsel', 'telkomsel', 'isat', 'indosat', 'tri', 'three', '3', 'xl', 'axis', 'smartfren', 'smart', 'by.u'].includes(provLower));
+
     if (isBankOrWalletTarget || isPulsaTarget) {
         let displayTitle = title || providerKey;
-        if ((catLower.includes('bank') || catLower.includes('transfer')) && !displayTitle.toLowerCase().includes('bank')) {
-            displayTitle = 'Bank ' + displayTitle;
-        } else if (isPulsaTarget && !displayTitle.toLowerCase().includes('pulsa')) {
-            displayTitle = 'Pulsa ' + displayTitle;
-        }
+        if ((catLower.includes('bank') || catLower.includes('transfer')) && !displayTitle.toLowerCase().includes('bank')) displayTitle = 'Bank ' + displayTitle;
+        else if (isPulsaTarget && !displayTitle.toLowerCase().includes('pulsa')) displayTitle = 'Pulsa ' + displayTitle;
         
-        // Simpan title provider aktif
         window.selectedProviderTitle = displayTitle;
-        
-        // Buka modal input nominal kustom secara otomatis
         openCustomAmountModal(displayTitle);
         return;
     }
@@ -185,21 +119,8 @@ function selectProviderFilter(providerKey, title) {
     selectedBrand = 'all';
     window.selectedProviderTitle = title || providerKey;
 
-    document.getElementById('view_sub_providers').classList.add('hidden');
-    document.getElementById('view_products_grid').classList.remove('hidden');
-    
-    let gridView = document.getElementById('view_products_grid');
-    if (gridView) {
-        let container = gridView.querySelector('.grid');
-        if (container) {
-            container.innerHTML = `
-                <div class="col-span-full bg-white rounded-3xl p-10 text-center text-indigo-600 border border-indigo-100 shadow-sm">
-                    <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3"></i>
-                    <p class="text-sm font-bold text-slate-700">Memuat produk ${title || providerKey}...</p>
-                </div>
-            `;
-        }
-    }
+    hideAllCatalogViews();
+    document.getElementById('view_products_grid')?.classList.remove('hidden');
 
     let brandSidebar = document.getElementById('brand_sidebar_container');
     let isPowerbank   = provLower.includes('powerbank') || provLower.includes('pb');
@@ -210,7 +131,7 @@ function selectProviderFilter(providerKey, title) {
     let isAdapterHead = provLower.includes('adaptor-kepala') || provLower.includes('kepala') || provLower === 'adaptor' || (provLower.includes('charger') && !provLower.includes('set'));
 
     if (brandSidebar) {
-        if (isPowerbank || isStorage || isHeadset || isCableData || isChargerSet || isAdapterHead || catLower.includes('aksesoris')) {
+        if (isPowerbank || isStorage || isHeadset || isCableData || isChargerSet || isAdapterHead) {
             brandSidebar.classList.remove('hidden');
             renderDynamicBrandList(selectedCategory, selectedProvider);
         } else {
@@ -219,13 +140,406 @@ function selectProviderFilter(providerKey, title) {
     }
 
     togglePriceFilterVisibility(true);
-    
     let titleText = document.getElementById('catalog_title_text');
-    if (titleText) {
-        titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Produk ' + title;
-    }
+    if (titleText) titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Produk ' + title;
 
     fetchProductsFromServer(selectedCategory, selectedProvider);
+}
+
+// LEVEL 3 -> LEVEL 4 (MENGGUNAKAN TEMPLATE KLONING)
+function selectHpBrandForAcc(brandKey, brandName) {
+    navLevel = 4;
+    selectedHpBrand = brandKey;
+    selectedHpBrandName = brandName;
+    
+    let provLower = (selectedProvider || '').toLowerCase();
+    let isCasing = provLower.includes('casing') || provLower.includes('softcase') || provLower.includes('case');
+    let categoryTitle = isCasing ? 'Casing / Softcase' : 'Antigores';
+
+    let titleText = document.getElementById('catalog_title_text');
+    if (titleText) titleText.innerHTML = `<i class="fa-solid fa-mobile-screen-button mr-2 text-indigo-600"></i> ${categoryTitle} ${brandName} - Pilih Tipe Model HP`;
+
+    hideAllCatalogViews();
+    
+    let modelsContainer = document.getElementById('hp_models_container');
+    let template = document.getElementById('tpl-hp-model-card');
+
+    if (modelsContainer && template) {
+        modelsContainer.innerHTML = '';
+        let modelsSource = isCasing ? CASING_HP_MODELS : ANTIGORES_HP_MODELS;
+        let models = modelsSource[brandKey] || [`${brandName} Series`];
+
+        models.forEach(modelName => {
+            let clone = template.content.cloneNode(true);
+            let root = clone.querySelector('.hp-model-item');
+            
+            root.setAttribute('onclick', `selectHpModelForAcc('${modelName}')`);
+            root.setAttribute('data-model-name', modelName.toLowerCase());
+            clone.querySelector('.model-name').textContent = modelName;
+
+            modelsContainer.appendChild(clone);
+        });
+    }
+
+    document.getElementById('view_hp_models_grid')?.classList.remove('hidden');
+
+    let searchInput = document.getElementById('search_product');
+    if (searchInput) {
+        searchInput.value = '';
+        searchInput.placeholder = `Cari tipe ${brandName} (misal: A03, 11)...`;
+        searchInput.focus();
+    }
+}
+
+function selectHpModelForAcc(modelName) {
+    navLevel = 5;
+    selectedHpModel = modelName;
+
+    let provLower = (selectedProvider || '').toLowerCase();
+    let isCasing = provLower.includes('casing') || provLower.includes('softcase') || provLower.includes('case');
+
+    let searchInput = document.getElementById('search_product');
+    if (searchInput) {
+        searchInput.value = '';
+        searchInput.placeholder = 'Cari nama / kode...';
+    }
+
+    let titleText = document.getElementById('catalog_title_text');
+    if (titleText) {
+        let label = isCasing ? 'Casing / Softcase' : 'Antigores';
+        titleText.innerHTML = `<i class="fa-solid fa-layer-group mr-2 text-indigo-600"></i> ${modelName} - Pilih Varian ${label}`;
+    }
+
+    hideAllCatalogViews();
+
+    let antigoresGrid = document.getElementById('view_antigores_types_grid');
+    let container = document.getElementById('antigores_types_container');
+
+    if (antigoresGrid) antigoresGrid.classList.remove('hidden');
+
+    if (container) {
+        container.innerHTML = `
+            <div class="col-span-full bg-white rounded-3xl p-10 text-center text-indigo-600 border border-indigo-100 shadow-sm">
+                <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3"></i>
+                <p class="text-sm font-bold text-slate-700">Memuat varian & stok ${modelName}...</p>
+            </div>
+        `;
+    }
+
+    let cleanModelName = modelName.replace(/\s+\(Baris\s+\d+\)/i, '').trim();
+    let catQuery = isCasing ? 'casing' : (selectedCategory || 'antigores');
+
+    fetch(`/pos/products/by-category?category=${encodeURIComponent(catQuery)}&provider=${encodeURIComponent(cleanModelName)}`)
+        .then(response => response.json())
+        .then(products => {
+            if (isCasing) {
+                renderSoftcaseVariantsWithStock(products, container);
+            } else {
+                renderAntigoresVariantsWithStock(products, container);
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching variants:', error);
+            if (container) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-3xl p-8 text-center text-rose-500 border border-rose-100">
+                        <i class="fa-solid fa-triangle-exclamation text-3xl mb-2"></i>
+                        <p class="text-sm font-bold">Gagal memuat varian produk.</p>
+                    </div>
+                `;
+            }
+        });
+}
+
+function renderAntigoresVariantsWithStock(products, container) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const variantDefinitions = [
+        { key: 'clear', name: 'Clear', tag: '[CLEAR]', desc: 'Bening standar non-full', img: '/img/antigores/clear.png' },
+        { key: 'clear-full', name: 'Clear Full', tag: '[CLEAR-FULL]', desc: 'Bening full layar / full glue', img: '/img/antigores/clear.png' },
+        { key: 'blue-ray', name: 'Blue Ray', tag: '[BLUE-RAY]', desc: 'Anti sinar biru non-full', img: '/img/antigores/blue-ray.png' },
+        { key: 'blue-ray-full', name: 'Blue Ray Full', tag: '[BLUE-RAY-FULL]', desc: 'Anti sinar biru full layar', img: '/img/antigores/blue-ray.png' },
+        { key: 'matte', name: 'Matte', tag: '[MATTE]', desc: 'Anti glare / doff & bebas sidik jari', img: '/img/antigores/matte.png' },
+        { key: 'anti-spy', name: 'Anti Spy', tag: '[ANTI-SPY]', desc: 'Privacy glass gelap dari samping', img: '/img/antigores/anti-spy.png' }
+    ];
+
+    let rawModel = (typeof selectedHpModel !== 'undefined' ? selectedHpModel : '').trim();
+    let cleanModel = rawModel.replace(/\s*\([^)]*\)/g, '').trim(); 
+    let cleanModelLower = cleanModel.toLowerCase();
+
+    let modelProducts = (products || []).filter(p => {
+        let pName = (p.name || '').toLowerCase();
+        if (!pName.includes(cleanModelLower)) return false;
+
+        let idx = pName.indexOf(cleanModelLower);
+        let afterText = pName.substring(idx + cleanModelLower.length).trim();
+
+        if (!cleanModelLower.endsWith('i') && /^i(\b|\s|[^a-z0-9])/i.test(afterText)) return false;
+        if (!cleanModelLower.includes('pro') && /^pro(\b|\s|[^a-z0-9])/i.test(afterText)) return false;
+
+        return true;
+    });
+
+    renderVariantCardsFromTemplate(variantDefinitions, modelProducts, cleanModel, container, 'shield-halved');
+}
+
+function renderSoftcaseVariantsWithStock(products, container) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    // PENYESUAIAN PATH & NAMA FILE GAMBAR
+    const variantDefinitions = [
+        { key: 'choice', name: 'Choice', tag: '[CHOICE]', desc: 'Casing standar ekonomis', img: '/img/case/choice.png' },
+        { key: 'carbon', name: 'Carbon', tag: '[CARBON]', desc: 'Tekstur serat karbon elegan', img: '/img/case/carbon.png' },
+        { key: 'macaron', name: 'Macaron', tag: '[MACARON]', desc: 'Warna pastel polos lembut', img: '/img/case/macaron.png' },
+        { key: 'silikon', name: 'Silikon', tag: '[SILIKON]', desc: 'Bahan TPU elastis & presisi', img: '/img/case/silicon.png' },     // <-- silicon.png
+        { key: 'new-case', name: 'New Case', tag: '[NEW-CASE]', desc: 'Desain tren terbaru', img: '/img/case/new-case.png' },
+        { key: 'lensa-pro', name: 'Lensa Pro', tag: '[LENSA-PRO]', desc: 'Pelindung kamera ekstra tinggi', img: '/img/case/lensa-pro.png' },
+        { key: 'hologram', name: 'Hologram', tag: '[HOLOGRAM]', desc: 'Efek kilau hologram mewah', img: '/img/case/holo.png' }        // <-- holo.png
+    ];
+
+    let rawModel = (typeof selectedHpModel !== 'undefined' ? selectedHpModel : '').trim();
+    let cleanModel = rawModel.replace(/\s*\([^)]*\)/g, '').trim(); 
+    renderVariantCardsFromTemplate(variantDefinitions, products || [], cleanModel, container, 'mobile-screen-button');
+}
+
+// HELPER LOGIKA KLONING VARIAN DENGAN TEMPLATE
+function renderVariantCardsFromTemplate(variantDefinitions, modelProducts, cleanModel, container, fallbackIcon) {
+    let template = document.getElementById('tpl-variant-card');
+    if (!template) return;
+
+    variantDefinitions.forEach(variant => {
+        let matchedProduct = modelProducts.find(p => (p.name || '').toUpperCase().includes(variant.tag));
+
+        let stock = matchedProduct ? parseInt(matchedProduct.current_stock ?? matchedProduct.stock ?? 0) : 0;
+        let price = matchedProduct ? parseFloat(matchedProduct.selling_price || 0) : 0;
+        let formattedPrice = new Intl.NumberFormat('id-ID').format(price);
+        let isOutOfStock = !matchedProduct || stock <= 0;
+
+        let clone = template.content.cloneNode(true);
+        let card = clone.querySelector('.variant-card');
+
+        card.className += isOutOfStock 
+            ? ' opacity-60 bg-slate-50 border-slate-200 cursor-not-allowed' 
+            : ' bg-white border-slate-100 hover:shadow-md hover:border-indigo-500 cursor-pointer active:scale-98';
+
+        if (matchedProduct && !isOutOfStock) {
+            card.addEventListener('click', () => openAddToCartModal(matchedProduct));
+        }
+
+        clone.querySelector('.model-badge').textContent = cleanModel;
+
+        let stockBadge = clone.querySelector('.stock-badge');
+        stockBadge.textContent = isOutOfStock ? (matchedProduct ? 'Stok Habis' : 'Belum Ada Stok') : 'Stok: ' + stock;
+        stockBadge.className += isOutOfStock 
+            ? ' bg-rose-100 text-rose-700 font-extrabold' 
+            : (stock <= 2 ? ' bg-amber-100 text-amber-700 font-bold' : ' bg-emerald-100 text-emerald-700 font-bold');
+
+        let img = clone.querySelector('.variant-img');
+        img.src = variant.img;
+        img.alt = variant.name;
+        img.onerror = function() {
+            this.parentNode.innerHTML = `<i class="fa-solid fa-${fallbackIcon} text-3xl text-indigo-600"></i>`;
+        };
+
+        clone.querySelector('.variant-name').textContent = variant.name;
+        clone.querySelector('.variant-desc').textContent = variant.desc;
+        clone.querySelector('.variant-price').textContent = matchedProduct ? 'Rp ' + formattedPrice : 'Rp -';
+
+        let btn = clone.querySelector('.action-btn');
+        let icon = clone.querySelector('.btn-icon');
+        let text = clone.querySelector('.btn-text');
+
+        if (isOutOfStock) {
+            btn.disabled = true;
+            btn.className += ' bg-slate-200 text-slate-400 cursor-not-allowed';
+            icon.className += ' fa-ban';
+            text.textContent = matchedProduct ? 'Stok Habis' : 'Kosong';
+        } else {
+            btn.className += ' bg-indigo-600 group-hover:bg-indigo-700 text-white shadow-xs active:scale-95';
+            icon.className += ' fa-plus';
+            text.textContent = 'Tambah Ke Keranjang';
+        }
+
+        container.appendChild(clone);
+    });
+}
+
+function selectAntigoresTypeAndFetch(typeKey, typeName) {
+    navLevel = 6;
+    selectedAntigoresType = typeKey;
+
+    let titleText = document.getElementById('catalog_title_text');
+    if (titleText) titleText.innerHTML = `<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Stok ${selectedHpModel} (${typeName})`;
+
+    hideAllCatalogViews();
+    document.getElementById('view_products_grid')?.classList.remove('hidden');
+    togglePriceFilterVisibility(true);
+
+    let combinedQuery = `${selectedHpBrand} ${selectedHpModel} ${typeKey}`;
+    fetchProductsFromServer(selectedCategory, combinedQuery);
+}
+
+function applyProductFilters() {
+    let searchInput = document.getElementById('search_product');
+    let searchKeyword = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+    if (navLevel === 4) {
+        document.querySelectorAll('#hp_models_container .hp-model-item').forEach(item => {
+            let name = item.getAttribute('data-model-name') || '';
+            if (searchKeyword === '' || name.includes(searchKeyword)) item.classList.remove('hidden');
+            else item.classList.add('hidden');
+        });
+        return;
+    }
+
+    if (navLevel === 5) return;
+
+    let minPriceInput = document.getElementById('filter_min_price');
+    let maxPriceInput = document.getElementById('filter_max_price');
+    
+    let minPrice = minPriceInput && minPriceInput.value !== '' ? parseFloat(minPriceInput.value.replace(/\./g, '')) : 0;
+    let maxPrice = maxPriceInput && maxPriceInput.value !== '' ? parseFloat(maxPriceInput.value.replace(/\./g, '')) : Infinity;
+
+    posVisibleProducts = [];
+
+    document.querySelectorAll('.product-item').forEach(item => {
+        if (item.id === 'card_custom_amount') {
+            let name = (item.getAttribute('data-name') || '').toLowerCase();
+            if (searchKeyword === '' || name.includes(searchKeyword)) posVisibleProducts.push(item);
+            else item.classList.add('hidden');
+            return;
+        }
+
+        let name = (item.getAttribute('data-name') || '').toLowerCase();
+        let code = (item.getAttribute('data-code') || '').toLowerCase();
+        let brand = (item.getAttribute('data-brand') || '').toLowerCase();
+        let price = parseFloat(item.getAttribute('data-price')) || 0;
+
+        let matchSearch = searchKeyword === '' || name.includes(searchKeyword) || code.includes(searchKeyword);
+        let matchPrice = (price >= minPrice && price <= maxPrice);
+
+        let matchBrand = false;
+        if (selectedBrand === 'all') {
+            matchBrand = true;
+        } else {
+            let cleanSelectedBrand = selectedBrand.replace('-', '');
+            let cleanBrandAttr = brand.replace('-', '');
+            let cleanName = name.replace('-', '');
+
+            matchBrand = cleanBrandAttr.includes(cleanSelectedBrand) || cleanName.includes(cleanSelectedBrand) || name.includes(selectedBrand);
+        }
+
+        if (matchSearch && matchPrice && matchBrand) posVisibleProducts.push(item);
+        else item.classList.add('hidden');
+    });
+
+    let selectEl = document.getElementById('pos_items_per_page');
+    if (selectEl) posItemsPerPage = parseInt(selectEl.value) || 12;
+
+    posCurrentPage = 1;
+    renderPosPagination();
+}
+
+function filterProducts(event) {
+    applyProductFilters();
+}
+
+function resetCategoryNavigation() {
+    if (navLevel === 6) {
+        navLevel = 5;
+        selectedAntigoresType = '';
+        selectHpModelForAcc(selectedHpModel);
+        return;
+    }
+
+    if (navLevel === 5) {
+        navLevel = 4;
+        selectedHpModel = '';
+        selectHpBrandForAcc(selectedHpBrand, selectedHpBrandName);
+        return;
+    }
+
+    if (navLevel === 4) {
+        navLevel = 3;
+        selectedHpBrand = '';
+        selectedHpBrandName = '';
+        hideAllCatalogViews();
+        document.getElementById('view_hp_brands_grid')?.classList.remove('hidden');
+        
+        let titleText = document.getElementById('catalog_title_text');
+        if (titleText) titleText.innerHTML = `<i class="fa-solid fa-mobile-screen mr-2 text-indigo-600"></i> ${window.selectedProviderTitle} - Pilih Merek HP`;
+
+        let searchInput = document.getElementById('search_product');
+        if (searchInput) {
+            searchInput.value = '';
+            searchInput.placeholder = 'Cari nama / kode...';
+        }
+        return;
+    }
+
+    if (navLevel === 3) {
+        navLevel = 2;
+        selectedProvider = '';
+        selectedHpBrand = '';
+        selectedHpBrandName = '';
+        selectedBrand = 'all';
+        window.selectedProviderTitle = '';
+        
+        hideAllCatalogViews();
+        document.getElementById('view_sub_providers')?.classList.remove('hidden');
+        document.getElementById('brand_sidebar_container')?.classList.add('hidden');
+        togglePriceFilterVisibility(false);
+        
+        let titleText = document.getElementById('catalog_title_text');
+        if (titleText) {
+            let labelTitle = 'Operator / Provider';
+            if (selectedCategory.includes('handphone') || selectedCategory === 'hp') labelTitle = 'Tipe Handphone';
+            else if (selectedCategory.includes('aksesoris')) labelTitle = 'Aksesoris HP';
+            else if (selectedCategory.includes('ewallet') || selectedCategory.includes('wallet')) labelTitle = 'E-Wallet';
+            else if (selectedCategory.includes('bank') || selectedCategory.includes('transfer')) labelTitle = 'Bank';
+
+            titleText.innerHTML = '<i class="fa-solid fa-list mr-2 text-indigo-600"></i> Pilih ' + labelTitle;
+        }
+
+        ['sub_cellular_grid', 'sub_ewallet_grid', 'sub_bank_grid', 'sub_handphone_grid', 'sub_aksesoris_grid'].forEach(g => {
+            document.getElementById(g)?.classList.add('hidden');
+        });
+
+        if (selectedCategory.includes('handphone') || selectedCategory === 'hp') document.getElementById('sub_handphone_grid')?.classList.remove('hidden');
+        else if (selectedCategory.includes('ewallet') || selectedCategory.includes('wallet')) document.getElementById('sub_ewallet_grid')?.classList.remove('hidden');
+        else if (selectedCategory.includes('bank') || selectedCategory.includes('transfer')) document.getElementById('sub_bank_grid')?.classList.remove('hidden');
+        else if (selectedCategory.includes('aksesoris')) document.getElementById('sub_aksesoris_grid')?.classList.remove('hidden');
+        else document.getElementById('sub_cellular_grid')?.classList.remove('hidden');
+
+        return;
+    }
+
+    navLevel = 1;
+    selectedCategory = '';
+    selectedProvider = '';
+    selectedHpBrand = '';
+    selectedHpBrandName = '';
+    selectedHpModel = '';
+    selectedAntigoresType = '';
+    selectedBrand = 'all';
+    window.selectedProviderTitle = '';
+    
+    hideAllCatalogViews();
+    document.getElementById('view_main_categories')?.classList.remove('hidden');
+    document.getElementById('brand_sidebar_container')?.classList.add('hidden');
+    togglePriceFilterVisibility(false);
+    document.getElementById('btn_back_category')?.classList.add('hidden');
+
+    let titleText = document.getElementById('catalog_title_text');
+    if (titleText) titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Katalog Utama';
+}
+
+function formatPriceInput(input) {
+    let rawValue = input.value.replace(/\D/g, '');
+    input.value = rawValue === '' ? '' : parseInt(rawValue, 10).toLocaleString('id-ID');
+    applyProductFilters();
 }
 
 function renderDynamicBrandList(category, provider) {
@@ -241,30 +555,19 @@ function renderDynamicBrandList(category, provider) {
     let isAdapterHead = provLower.includes('adaptor-kepala') || provLower.includes('kepala') || provLower === 'adaptor' || (provLower.includes('charger') && !provLower.includes('set'));
 
     let brandArray = [];
-    if (isPowerbank) {
-        brandArray = POWERBANK_BRANDS;
-    } else if (isStorage) {
-        brandArray = STORAGE_BRANDS;
-    } else if (isHeadset) {
-        brandArray = HEADSET_EARPHONE_BRANDS;
-    } else if (isCableData) {
-        brandArray = CABLE_DATA_BRANDS;
-    } else if (isChargerSet) {
-        brandArray = CHARGER_SET_BRANDS;
-    } else if (isAdapterHead) {
-        brandArray = ADAPTER_HEAD_BRANDS;
-    }
+    if (isPowerbank) brandArray = ACCESSORY_BRANDS.powerbank || [];
+    else if (isStorage) brandArray = ACCESSORY_BRANDS.storage || [];
+    else if (isHeadset) brandArray = ACCESSORY_BRANDS.headset || [];
+    else if (isCableData) brandArray = ACCESSORY_BRANDS.cable_data || [];
+    else if (isChargerSet) brandArray = ACCESSORY_BRANDS.charger_set || [];
+    else if (isAdapterHead) brandArray = ACCESSORY_BRANDS.adapter_head || [];
 
     let countBadge = document.getElementById('brand_count_badge');
-    if (countBadge) {
-        countBadge.innerText = brandArray.length;
-    }
+    if (countBadge) countBadge.innerText = brandArray.length;
 
     if (brandArray.length > 0) {
         let html = `
-            <button type="button" 
-                    onclick="selectBrandFilter('all')" 
-                    data-brand-btn="all"
+            <button type="button" onclick="selectBrandFilter('all')" data-brand-btn="all"
                     class="brand-filter-btn shrink-0 text-left px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-bold transition flex items-center justify-between space-x-2">
                 <span class="whitespace-nowrap">Semua Merek</span>
                 <i class="fa-solid fa-check text-[10px]"></i>
@@ -273,9 +576,7 @@ function renderDynamicBrandList(category, provider) {
 
         brandArray.forEach(b => {
             html += `
-                <button type="button" 
-                        onclick="selectBrandFilter('${b.key}')" 
-                        data-brand-btn="${b.key}"
+                <button type="button" onclick="selectBrandFilter('${b.key}')" data-brand-btn="${b.key}"
                         class="brand-filter-btn shrink-0 text-left px-3.5 py-2 rounded-xl hover:bg-slate-100 text-slate-700 font-bold transition flex items-center justify-between whitespace-nowrap">
                     <span>${b.name}</span>
                 </button>
@@ -299,22 +600,14 @@ function navigateToDirectCategory(slugKey, title) {
     selectedBrand = 'all';
     window.selectedProviderTitle = title || '';
 
-    document.getElementById('view_main_categories').classList.add('hidden');
-    document.getElementById('view_sub_providers').classList.add('hidden');
-    document.getElementById('view_products_grid').classList.remove('hidden');
-    
-    let brandSidebar = document.getElementById('brand_sidebar_container');
-    if (brandSidebar) brandSidebar.classList.add('hidden');
-
+    hideAllCatalogViews();
+    document.getElementById('view_products_grid')?.classList.remove('hidden');
+    document.getElementById('brand_sidebar_container')?.classList.add('hidden');
     togglePriceFilterVisibility(true);
-    
-    let backBtn = document.getElementById('btn_back_category');
-    if (backBtn) backBtn.classList.remove('hidden');
+    document.getElementById('btn_back_category')?.classList.remove('hidden');
 
     let titleText = document.getElementById('catalog_title_text');
-    if (titleText) {
-        titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> ' + title;
-    }
+    if (titleText) titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> ' + title;
 
     fetchProductsFromServer(selectedCategory, '');
 }
@@ -326,22 +619,14 @@ function showAllProducts() {
     selectedBrand = 'all';
     window.selectedProviderTitle = '';
 
-    document.getElementById('view_main_categories').classList.add('hidden');
-    document.getElementById('view_sub_providers').classList.add('hidden');
-    document.getElementById('view_products_grid').classList.remove('hidden');
-    
-    let brandSidebar = document.getElementById('brand_sidebar_container');
-    if (brandSidebar) brandSidebar.classList.add('hidden');
-
+    hideAllCatalogViews();
+    document.getElementById('view_products_grid')?.classList.remove('hidden');
+    document.getElementById('brand_sidebar_container')?.classList.add('hidden');
     togglePriceFilterVisibility(true);
-    
-    let backBtn = document.getElementById('btn_back_category');
-    if (backBtn) backBtn.classList.remove('hidden');
+    document.getElementById('btn_back_category')?.classList.remove('hidden');
 
     let titleText = document.getElementById('catalog_title_text');
-    if (titleText) {
-        titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Semua Produk';
-    }
+    if (titleText) titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Semua Produk';
 
     fetchProductsFromServer('all', '');
 }
@@ -353,8 +638,7 @@ function fetchProductsFromServer(category, provider) {
     let container = gridView.querySelector('.grid');
     if (!container) return;
 
-    let pagContainer = document.getElementById('pos_pagination_container');
-    if (pagContainer) pagContainer.classList.add('hidden');
+    document.getElementById('pos_pagination_container')?.classList.add('hidden');
 
     container.innerHTML = `
         <div class="col-span-full bg-white rounded-3xl p-10 text-center text-indigo-600 border border-indigo-100 shadow-sm">
@@ -379,63 +663,33 @@ function fetchProductsFromServer(category, provider) {
         });
 }
 
-// 6. RENDER ITEM PRODUK KETIKA DILOAD
+// RENDER KLONING PRODUK REAL
 function renderProductsHTML(products, container) {
     container.innerHTML = '';
 
     let catStr = (selectedCategory || '').toLowerCase();
     let provStr = (selectedProvider || '').toLowerCase();
     
-    let isBankOrWallet = (
-        catStr.includes('bank') || catStr.includes('ewallet') || catStr.includes('wallet') || catStr.includes('transfer') ||
-        provStr.includes('bank') || provStr.includes('ewallet') || provStr.includes('bca') || provStr.includes('bri') || provStr.includes('bni') || provStr.includes('mandiri') || provStr.includes('dana') || provStr.includes('ovo') || provStr.includes('gopay') || provStr.includes('shopeepay') || provStr.includes('linkaja')
-    ) && !provStr.includes('powerbank') && provStr !== 'pb';
-
-    let isPulsaContext = catStr.includes('pulsa') || catStr.includes('cellular') || catStr.includes('seluler') ||
-                         ['tsel', 'telkomsel', 'isat', 'indosat', 'tri', 'three', '3', 'xl', 'axis', 'smartfren', 'smart'].includes(provStr);
+    let isVoucherOrPerdana = catStr.includes('voucher') || catStr.includes('vocer') || catStr.includes('perdana') || catStr.includes('kartu');
+    let isBankOrWallet = (catStr.includes('bank') || catStr.includes('ewallet') || catStr.includes('wallet') || catStr.includes('transfer') || provStr.includes('bank') || provStr.includes('ewallet') || provStr.includes('bca') || provStr.includes('bri') || provStr.includes('bni') || provStr.includes('mandiri') || provStr.includes('dana') || provStr.includes('ovo') || provStr.includes('gopay') || provStr.includes('shopeepay') || provStr.includes('linkaja')) && !provStr.includes('powerbank') && provStr !== 'pb';
+    let isPulsaContext = !isVoucherOrPerdana && (catStr.includes('pulsa') || catStr.includes('cellular') || catStr.includes('seluler') || ['tsel', 'telkomsel', 'isat', 'indosat', 'tri', 'three', '3', 'xl', 'axis', 'smartfren', 'smart'].includes(provStr));
 
     let shouldShowCustomCard = isBankOrWallet || isPulsaContext;
 
     if (shouldShowCustomCard) {
-        let providerTitleParam = (window.selectedProviderTitle || selectedProvider || '').replace(/'/g, "\\'");
+        let tplCustom = document.getElementById('tpl-custom-amount-card');
+        if (tplCustom) {
+            let clone = tplCustom.content.cloneNode(true);
+            let card = clone.querySelector('#card_custom_amount');
+            let providerTitleParam = (window.selectedProviderTitle || selectedProvider || '').replace(/'/g, "\\'");
+            let customDataName = (catStr.includes('bank') || provStr.includes('bank') || catStr.includes('transfer'))
+                ? "nominal bebas kustom transfer bank " + provStr
+                : "nominal bebas kustom pulsa transfer topup " + provStr;
 
-        let customDataName = "nominal bebas kustom pulsa transfer topup " + provStr;
-        if (catStr.includes('bank') || provStr.includes('bank') || catStr.includes('transfer')) {
-            customDataName = "nominal bebas kustom transfer bank " + provStr;
+            card.setAttribute('onclick', `openCustomAmountModal('${providerTitleParam}')`);
+            card.setAttribute('data-name', customDataName);
+            container.appendChild(clone);
         }
-
-        let customCardHTML = `
-            <div id="card_custom_amount" 
-                 onclick="openCustomAmountModal('${providerTitleParam}')" 
-                 class="product-item bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-2xl shadow-md hover:shadow-indigo-200 p-3.5 flex flex-col justify-between transition cursor-pointer active:scale-98 group"
-                 data-name="${customDataName}"
-                 data-code="CUSTOM"
-                 data-price="0">
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-white/20 text-white backdrop-blur-sm">
-                            Kustom
-                        </span>
-                        <i class="fa-solid fa-pen-to-square text-xs text-indigo-200"></i>
-                    </div>
-                    <h4 class="font-extrabold text-white text-xs md:text-sm line-clamp-2 mb-1 leading-snug">
-                        Nominal Bebas / Lainnya
-                    </h4>
-                    <p class="text-[11px] text-indigo-100 mb-2">Contoh: Rp 7.000, Rp 11.000, Rp 23.000, dll</p>
-                </div>
-
-                <div>
-                    <div class="text-xs font-semibold text-indigo-200 mb-2">
-                        Rp Bebas + Admin/Margin
-                    </div>
-                    <button type="button" class="w-full bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-black py-2.5 rounded-xl transition flex items-center justify-center space-x-1.5 shadow-sm active:scale-95">
-                        <i class="fa-solid fa-keyboard text-xs"></i>
-                        <span>Input Nominal</span>
-                    </button>
-                </div>
-            </div>
-        `;
-        container.insertAdjacentHTML('beforeend', customCardHTML);
     }
 
     if ((!products || products.length === 0) && !shouldShowCustomCard) {
@@ -445,13 +699,17 @@ function renderProductsHTML(products, container) {
                 <p class="text-sm font-semibold">Tidak ada produk yang tersedia pada kategori ini.</p>
             </div>
         `;
-        let pagContainer = document.getElementById('pos_pagination_container');
-        if (pagContainer) pagContainer.classList.add('hidden');
+        document.getElementById('pos_pagination_container')?.classList.add('hidden');
         return;
     }
 
-    if (products && products.length > 0) {
+    let tplProduct = document.getElementById('tpl-product-card');
+
+    if (products && products.length > 0 && tplProduct) {
         products.forEach(product => {
+            let clone = tplProduct.content.cloneNode(true);
+            let card = clone.querySelector('.product-item');
+
             let productType = (product.type || 'physical').toLowerCase().trim();
             let isDigital = (productType === 'digital');
             let actualStock = parseInt(product.current_stock !== undefined ? product.current_stock : product.stock) || 0;
@@ -460,61 +718,48 @@ function renderProductsHTML(products, container) {
 
             let formattedPrice = new Intl.NumberFormat('id-ID').format(product.selling_price || 0);
 
-            let badgeClass = isDigital ? 'bg-blue-100 text-blue-700' : (isOutOfStock ? 'bg-rose-100 text-rose-700' : 'bg-green-100 text-green-700');
-            let stockTextClass = isOutOfStock ? 'text-rose-600 font-black' : (actualStock <= minStock ? 'text-amber-600 font-bold animate-pulse' : 'text-gray-500');
-            let cardBorderClass = isOutOfStock ? 'opacity-60 bg-gray-50 border-rose-200 cursor-not-allowed' : 'hover:border-indigo-500 cursor-pointer active:scale-98 bg-white';
+            card.className += ` cat-${product.category_id} ` + (isOutOfStock ? 'opacity-60 bg-gray-50 border-rose-200 cursor-not-allowed' : 'hover:border-indigo-500 cursor-pointer active:scale-98 bg-white');
+            card.setAttribute('data-name', (product.name || '').toLowerCase());
+            card.setAttribute('data-code', (product.code || '').toLowerCase());
+            card.setAttribute('data-brand', (product.brand || '').toLowerCase().trim());
+            card.setAttribute('data-price', product.selling_price);
 
-            let clickAttr = !isOutOfStock ? `onclick='openAddToCartModal(${JSON.stringify(product)})'` : '';
+            if (!isOutOfStock) {
+                card.addEventListener('click', () => openAddToCartModal(product));
+            }
 
-            let buttonHTML = isOutOfStock ? `
-                <button type="button" disabled class="w-full bg-gray-200 text-gray-400 text-xs font-bold py-2.5 rounded-xl flex items-center justify-center space-x-1.5 cursor-not-allowed">
-                    <i class="fa-solid fa-ban text-xs"></i>
-                    <span>Stok Habis</span>
-                </button>
-            ` : `
-                <button type="button" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 rounded-xl transition flex items-center justify-center space-x-1.5 shadow-sm active:scale-95">
-                    <i class="fa-solid fa-plus text-xs"></i>
-                    <span>Tambah</span>
-                </button>
-            `;
+            let typeBadge = clone.querySelector('.type-badge');
+            typeBadge.textContent = isDigital ? 'Digital' : 'Fisik';
+            typeBadge.className += isDigital ? ' bg-blue-100 text-blue-700' : (isOutOfStock ? ' bg-rose-100 text-rose-700' : ' bg-green-100 text-green-700');
 
-            let stockBadgeHTML = !isDigital ? `
-                <span class="text-[11px] font-semibold ${stockTextClass}">
-                    ${isOutOfStock ? 'Stok Habis' : 'Stok: ' + actualStock}
-                </span>
-            ` : '';
+            let stockBadge = clone.querySelector('.stock-badge');
+            if (!isDigital) {
+                stockBadge.textContent = isOutOfStock ? 'Stok Habis' : 'Stok: ' + actualStock;
+                stockBadge.className += isOutOfStock ? ' text-rose-600 font-black' : (actualStock <= minStock ? ' text-amber-600 font-bold animate-pulse' : ' text-gray-500');
+            } else {
+                stockBadge.remove();
+            }
 
-            let cardHTML = `
-                <div class="product-item cat-${product.category_id} rounded-2xl shadow-sm border border-gray-200/90 p-3.5 flex flex-col justify-between transition group ${cardBorderClass}"
-                     ${clickAttr}
-                     data-name="${(product.name || '').toLowerCase()}"
-                     data-code="${(product.code || '').toLowerCase()}"
-                     data-brand="${(product.brand || '').toLowerCase()}"
-                     data-price="${product.selling_price}">
-                    <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-[10px] uppercase font-bold px-2.5 py-0.5 rounded-full ${badgeClass}">
-                                ${isDigital ? 'Digital' : 'Fisik'}
-                            </span>
-                            ${stockBadgeHTML}
-                        </div>
+            clone.querySelector('.product-name').textContent = product.name;
+            clone.querySelector('.product-code').textContent = product.code || '-';
+            clone.querySelector('.product-price').textContent = 'Rp ' + formattedPrice;
 
-                        <h4 class="font-bold text-gray-800 text-xs md:text-sm line-clamp-2 mb-1 group-hover:text-indigo-600 transition leading-snug">
-                            ${product.name}
-                        </h4>
-                        <p class="text-[11px] text-gray-400 mb-2 font-mono">${product.code || '-'}</p>
-                    </div>
+            let btn = clone.querySelector('.action-btn');
+            let icon = clone.querySelector('.btn-icon');
+            let text = clone.querySelector('.btn-text');
 
-                    <div>
-                        <div class="text-sm md:text-base font-black text-indigo-700 mb-2">
-                            Rp ${formattedPrice}
-                        </div>
-                        ${buttonHTML}
-                    </div>
-                </div>
-            `;
+            if (isOutOfStock) {
+                btn.disabled = true;
+                btn.className += ' bg-gray-200 text-gray-400 cursor-not-allowed';
+                icon.className += ' fa-ban';
+                text.textContent = 'Stok Habis';
+            } else {
+                btn.className += ' bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm active:scale-95';
+                icon.className += ' fa-plus';
+                text.textContent = 'Tambah';
+            }
 
-            container.insertAdjacentHTML('beforeend', cardHTML);
+            container.appendChild(clone);
         });
     }
 
@@ -524,34 +769,26 @@ function renderProductsHTML(products, container) {
 function filterBrandList() {
     let input = document.getElementById('search_brand_input');
     let filter = input ? input.value.toLowerCase().trim() : '';
-    let buttons = document.querySelectorAll('#brand_list_wrapper .brand-filter-btn');
 
-    buttons.forEach(btn => {
+    document.querySelectorAll('#brand_list_wrapper .brand-filter-btn').forEach(btn => {
         let brandName = btn.innerText.toLowerCase();
         let brandAttr = btn.getAttribute('data-brand-btn');
-        if (brandAttr === 'all' || brandName.includes(filter)) {
-            btn.classList.remove('hidden');
-        } else {
-            btn.classList.add('hidden');
-        }
+        if (brandAttr === 'all' || brandName.includes(filter)) btn.classList.remove('hidden');
+        else btn.classList.add('hidden');
     });
 }
 
 function selectBrandFilter(brandKey) {
     selectedBrand = brandKey.toLowerCase();
 
-    let buttons = document.querySelectorAll('#brand_list_wrapper .brand-filter-btn');
-    buttons.forEach(btn => {
+    document.querySelectorAll('#brand_list_wrapper .brand-filter-btn').forEach(btn => {
         let attr = btn.getAttribute('data-brand-btn');
         if (attr === selectedBrand) {
             btn.className = 'brand-filter-btn shrink-0 text-left px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-bold transition flex items-center justify-between space-x-2';
-            if (!btn.querySelector('.fa-check')) {
-                btn.insertAdjacentHTML('beforeend', '<i class="fa-solid fa-check text-[10px]"></i>');
-            }
+            if (!btn.querySelector('.fa-check')) btn.insertAdjacentHTML('beforeend', '<i class="fa-solid fa-check text-[10px]"></i>');
         } else {
             btn.className = 'brand-filter-btn shrink-0 text-left px-3.5 py-2 rounded-xl hover:bg-slate-100 text-slate-700 font-bold transition flex items-center justify-between whitespace-nowrap';
-            let checkIcon = btn.querySelector('.fa-check');
-            if (checkIcon) checkIcon.remove();
+            btn.querySelector('.fa-check')?.remove();
         }
     });
 
@@ -565,143 +802,11 @@ function resetBrandSidebarUI() {
     selectBrandFilter('all');
 }
 
-function resetCategoryNavigation() {
-    if (navLevel === 3) {
-        navLevel = 2;
-        selectedProvider = '';
-        selectedBrand = 'all';
-        window.selectedProviderTitle = '';
-        
-        document.getElementById('view_products_grid').classList.add('hidden');
-        document.getElementById('view_sub_providers').classList.remove('hidden');
-        
-        let brandSidebar = document.getElementById('brand_sidebar_container');
-        if (brandSidebar) brandSidebar.classList.add('hidden');
-
-        togglePriceFilterVisibility(false);
-        
-        let titleText = document.getElementById('catalog_title_text');
-        if (titleText) {
-            let labelTitle = 'Operator / Provider';
-            if (selectedCategory.includes('handphone') || selectedCategory === 'hp') labelTitle = 'Tipe Handphone';
-            else if (selectedCategory.includes('aksesoris')) labelTitle = 'Aksesoris HP';
-            else if (selectedCategory.includes('ewallet') || selectedCategory.includes('wallet')) labelTitle = 'E-Wallet';
-            else if (selectedCategory.includes('bank') || selectedCategory.includes('transfer')) labelTitle = 'Bank';
-
-            titleText.innerHTML = '<i class="fa-solid fa-list mr-2 text-indigo-600"></i> Pilih ' + labelTitle;
-        }
-
-        let grids = [
-            'sub_cellular_grid', 
-            'sub_ewallet_grid', 
-            'sub_bank_grid', 
-            'sub_handphone_grid', 
-            'sub_aksesoris_grid'
-        ];
-        grids.forEach(g => {
-            let el = document.getElementById(g);
-            if (el) el.classList.add('hidden');
-        });
-
-        if (selectedCategory.includes('handphone') || selectedCategory === 'hp') {
-            let el = document.getElementById('sub_handphone_grid');
-            if (el) el.classList.remove('hidden');
-        } else if (selectedCategory.includes('ewallet') || selectedCategory.includes('wallet')) {
-            let el = document.getElementById('sub_ewallet_grid');
-            if (el) el.classList.remove('hidden');
-        } else if (selectedCategory.includes('bank') || selectedCategory.includes('transfer')) {
-            let el = document.getElementById('sub_bank_grid');
-            if (el) el.classList.remove('hidden');
-        } else if (selectedCategory.includes('aksesoris')) {
-            let el = document.getElementById('sub_aksesoris_grid');
-            if (el) el.classList.remove('hidden');
-        } else {
-            let el = document.getElementById('sub_cellular_grid');
-            if (el) el.classList.remove('hidden');
-        }
-
-        return;
-    }
-
-    navLevel = 1;
-    selectedCategory = '';
-    selectedProvider = '';
-    selectedBrand = 'all';
-    window.selectedProviderTitle = '';
-    
-    document.getElementById('view_main_categories').classList.remove('hidden');
-    document.getElementById('view_sub_providers').classList.add('hidden');
-    document.getElementById('view_products_grid').classList.add('hidden');
-    
-    let brandSidebar = document.getElementById('brand_sidebar_container');
-    if (brandSidebar) brandSidebar.classList.add('hidden');
-
-    togglePriceFilterVisibility(false);
-    
-    let backBtn = document.getElementById('btn_back_category');
-    if (backBtn) backBtn.classList.add('hidden');
-
-    let titleText = document.getElementById('catalog_title_text');
-    if (titleText) {
-        titleText.innerHTML = '<i class="fa-solid fa-boxes-stacked mr-2 text-indigo-600"></i> Katalog Utama';
-    }
-}
-
-function formatPriceInput(input) {
-    let rawValue = input.value.replace(/\D/g, '');
-    if (rawValue === '') {
-        input.value = '';
-    } else {
-        input.value = parseInt(rawValue, 10).toLocaleString('id-ID');
-    }
-    applyProductFilters();
-}
-
-function applyProductFilters() {
-    let searchInput = document.getElementById('search_product');
-    let searchKeyword = searchInput ? searchInput.value.toLowerCase().trim() : '';
-    
-    let minPriceInput = document.getElementById('filter_min_price');
-    let maxPriceInput = document.getElementById('filter_max_price');
-    
-    let minPrice = minPriceInput && minPriceInput.value !== '' ? parseFloat(minPriceInput.value.replace(/\./g, '')) : 0;
-    let maxPrice = maxPriceInput && maxPriceInput.value !== '' ? parseFloat(maxPriceInput.value.replace(/\./g, '')) : Infinity;
-
-    let items = document.querySelectorAll('.product-item');
-    posVisibleProducts = [];
-
-    items.forEach(item => {
-        let name = (item.getAttribute('data-name') || '').toLowerCase();
-        let code = (item.getAttribute('data-code') || '').toLowerCase();
-        let brand = (item.getAttribute('data-brand') || '').toLowerCase();
-        let price = parseFloat(item.getAttribute('data-price')) || 0;
-
-        let matchSearch = searchKeyword === '' || name.includes(searchKeyword) || code.includes(searchKeyword);
-        let matchPrice = (price >= minPrice && price <= maxPrice);
-        let matchBrand = (selectedBrand === 'all') || brand.includes(selectedBrand) || name.includes(selectedBrand);
-
-        if (matchSearch && matchPrice && matchBrand) {
-            posVisibleProducts.push(item);
-        } else {
-            item.classList.add('hidden');
-        }
-    });
-
-    let selectEl = document.getElementById('pos_items_per_page');
-    if (selectEl) {
-        posItemsPerPage = parseInt(selectEl.value) || 12;
-    }
-
-    posCurrentPage = 1;
-    renderPosPagination();
-}
-
 function renderPosPagination() {
     let pagContainer = document.getElementById('pos_pagination_container');
     if (!pagContainer) return;
 
     let totalItems = posVisibleProducts.length;
-
     if (totalItems === 0) {
         pagContainer.classList.add('hidden');
         return;
@@ -716,7 +821,6 @@ function renderPosPagination() {
     let end = start + posItemsPerPage;
 
     document.querySelectorAll('.product-item').forEach(item => item.classList.add('hidden'));
-
     posVisibleProducts.slice(start, end).forEach(item => item.classList.remove('hidden'));
 
     let infoEl = document.getElementById('pos_pagination_info');
@@ -777,8 +881,4 @@ function changePosPerPage() {
     posItemsPerPage = parseInt(selectEl ? selectEl.value : 12) || 12;
     posCurrentPage = 1;
     renderPosPagination();
-}
-
-function filterProducts(event) {
-    applyProductFilters();
 }

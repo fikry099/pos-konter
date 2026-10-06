@@ -11,6 +11,7 @@ class Product extends Model
     protected $fillable = [
         'category_id',
         'name',
+        'brand', // Penambahan atribut brand di mass assignment
         'code',
         'image',
         'type',

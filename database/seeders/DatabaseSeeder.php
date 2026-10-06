@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             \Database\Seeders\accessories\HeadsetEarphoneProductSeeder::class,
             \Database\Seeders\accessories\StorageProductSeeder::class,
             \Database\Seeders\accessories\PowerbankProductSeeder::class,
+            \Database\Seeders\accessories\AntigoresSeeder::class
         ]);
     }
 }

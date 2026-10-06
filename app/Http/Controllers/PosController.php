@@ -186,7 +186,15 @@ class PosController extends Controller
 
         $query = Product::query()
             ->select(
-                'products.*',
+                'products.id',
+                'products.category_id',
+                'products.name',
+                'products.brand',
+                'products.code',
+                'products.image',
+                'products.type',
+                'products.min_stock',
+                'products.is_active',
                 DB::raw('COALESCE(store_product_stocks.stock, 0) as current_stock'),
                 DB::raw('COALESCE(store_product_stocks.cost_price, products.cost_price, 0) as cost_price'),
                 DB::raw('COALESCE(store_product_stocks.selling_price, products.selling_price, 0) as selling_price')
@@ -204,10 +212,53 @@ class PosController extends Controller
             ->where('products.is_active', true)
             ->with(['category.parent']);
 
+        // PENANGANAN KHUSUS ANTIGORES & CASING / SOFTCASE
+        $isAntigoresContext = str_contains($categoryKey, 'antigores') || 
+                              str_contains($categoryKey, 'tempered') || 
+                              str_contains($categoryKey, 'hydrogel') ||
+                              str_contains($categoryKey, 'screen');
+
+        $isCasingContext = str_contains($categoryKey, 'casing') || 
+                           str_contains($categoryKey, 'softcase') || 
+                           str_contains($categoryKey, 'case');
+
         $isAksesorisContext = str_contains($categoryKey, 'aksesoris') || str_contains($categoryKey, 'acc') || str_contains($providerKey, 'aksesoris');
         $isHpContext        = str_contains($categoryKey, 'handphone') || str_contains($categoryKey, 'hp') || str_contains($providerKey, 'hp');
 
-        if ($isAksesorisContext) {
+        if ($isAntigoresContext || $isCasingContext) {
+            // Filter Kategori berdasarkan slug
+            $query->whereHas('category', function ($q) use ($isCasingContext) {
+                if ($isCasingContext) {
+                    $q->where('slug', 'like', '%casing%')
+                      ->orWhere('slug', 'like', '%softcase%')
+                      ->orWhere('name', 'like', '%casing%')
+                      ->orWhere('name', 'like', '%softcase%')
+                      ->orWhereHas('parent', function ($p) {
+                          $p->where('slug', 'like', '%casing%')
+                            ->orWhere('slug', 'like', '%softcase%');
+                      });
+                } else {
+                    $q->where('slug', 'like', '%antigores%')
+                      ->orWhere('name', 'like', '%antigores%')
+                      ->orWhere('slug', 'like', '%screen%')
+                      ->orWhereHas('parent', function ($p) {
+                          $p->where('slug', 'like', '%antigores%')
+                            ->orWhere('name', 'like', '%antigores%');
+                      });
+                }
+            });
+
+            // Filter Nama Produk Berdasarkan Tipe HP
+            if (!empty($providerKey) && $providerKey !== 'all') {
+                $cleanModel = trim(preg_replace('/\s*\([^)]*\)/', '', $providerKey));
+
+                $query->where(function ($q) use ($cleanModel) {
+                    $q->where('products.name', 'like', "%{$cleanModel}%")
+                      ->orWhere('products.code', 'like', "%" . str_replace([' ', '/', '-'], '', $cleanModel) . "%");
+                });
+            }
+
+        } elseif ($isAksesorisContext) {
             $query->whereHas('category', function ($q) {
                 $q->where('slug', 'like', '%aksesoris%')
                 ->orWhere('name', 'like', '%aksesoris%')
@@ -220,68 +271,17 @@ class PosController extends Controller
             });
 
             if (!empty($providerKey) && !in_array($providerKey, ['aksesoris', 'aksesoris-hp', 'all'])) {
-                $query->whereHas('category', function ($catQ) use ($providerKey) {
-                    if (in_array($providerKey, ['cable-data-aux', 'kabel-data', 'cable', 'kabel', 'aux'])) {
-                        $catQ->whereIn('slug', ['cable-data-aux', 'kabel-data', 'cable', 'kabel', 'aux'])
-                             ->orWhere('name', 'like', '%cable%')
-                             ->orWhere('name', 'like', '%kabel%');
-                    } elseif (in_array($providerKey, ['adaptor-kepala', 'charger', 'adaptor', 'kepala-charger'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'adaptor-kepala')
-                                ->orWhere('slug', 'kepala-charger')
-                                ->orWhere('slug', 'adaptor')
-                                ->orWhere(function($exact) {
-                                    $exact->where('name', 'like', '%adaptor%')
-                                          ->where('name', 'not like', '%set%')
-                                          ->where('name', 'not like', '%car%');
-                                });
-                        });
-                    } elseif (in_array($providerKey, ['adaptor-set-car', 'charger-set', 'car-charger'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'adaptor-set-car')
-                                ->orWhere('slug', 'charger-set')
-                                ->orWhere('slug', 'car-charger')
-                                ->orWhere('name', 'like', '%set%')
-                                ->orWhere('name', 'like', '%car%');
-                        });
-                    } elseif (in_array($providerKey, ['headset-earphone', 'headset', 'tws', 'earphone', 'audio'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'like', '%headset%')
-                                ->orWhere('slug', 'like', '%earphone%')
-                                ->orWhere('slug', 'like', '%tws%')
-                                ->orWhere('name', 'like', '%headset%')
-                                ->orWhere('name', 'like', '%earphone%')
-                                ->orWhere('name', 'like', '%tws%');
-                        });
-                    } elseif (in_array($providerKey, ['mmc-flashdisk', 'flashdisk', 'microsd', 'memory', 'penyimpanan'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'like', '%flashdisk%')
-                                ->orWhere('slug', 'like', '%mmc%')
-                                ->orWhere('name', 'like', '%flashdisk%')
-                                ->orWhere('name', 'like', '%mmc%');
-                        });
-                    } elseif (in_array($providerKey, ['powerbank', 'pb', 'power-bank'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'like', '%powerbank%')
-                                ->orWhere('name', 'like', '%powerbank%');
-                        });
-                    } elseif (in_array($providerKey, ['softcase', 'casing', 'case', 'hardcase', 'proteksi'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'like', '%case%')
-                                ->orWhere('name', 'like', '%case%');
-                        });
-                    } elseif (in_array($providerKey, ['antigores', 'tempered-glass', 'tg', 'hydrogel'])) {
-                        $catQ->where(function($sub) {
-                            $sub->where('slug', 'like', '%antigores%')
-                                ->orWhere('name', 'like', '%antigores%');
-                        });
-                    } else {
-                        $cleanSearch = str_replace('-', ' ', $providerKey);
-                        $catQ->where('slug', '=', $providerKey)
-                             ->orWhere('name', 'like', "%{$cleanSearch}%");
-                    }
+                $query->where(function($q) use ($providerKey) {
+                    $cleanSearch = str_replace('-', ' ', $providerKey);
+                    $q->whereHas('category', function ($catQ) use ($providerKey, $cleanSearch) {
+                        $catQ->where('slug', 'like', "%{$providerKey}%")
+                            ->orWhere('name', 'like', "%{$cleanSearch}%");
+                    })
+                    ->orWhere('products.name', 'like', "%{$cleanSearch}%")
+                    ->orWhere('products.code', 'like', "%" . str_replace(' ', '', $cleanSearch) . "%");
                 });
             }
+
         } elseif ($isHpContext) {
             $query->whereHas('category', function ($q) {
                 $q->where('slug', 'like', '%handphone%')
@@ -363,6 +363,7 @@ class PosController extends Controller
                 });
             }
         }
+
         $products = $query->get();
         return response()->json($products);
     }
@@ -444,13 +445,20 @@ class PosController extends Controller
 
             $serviceLower = strtolower($serviceType);
 
-            $isPulsa = str_contains($serviceLower, 'pulsa') || 
-                      str_contains($serviceLower, 'telkomsel') || 
-                      str_contains($serviceLower, 'indosat') || 
-                      str_contains($serviceLower, 'tri') || 
-                      str_contains($serviceLower, 'xl') || 
-                      str_contains($serviceLower, 'axis') || 
-                      str_contains($serviceLower, 'smartfren');
+            $isVoucherOrPerdana = str_contains($serviceLower, 'voucher') || 
+                                  str_contains($serviceLower, 'vocer') || 
+                                  str_contains($serviceLower, 'perdana') || 
+                                  str_contains($serviceLower, 'kartu');
+
+            $isPulsa = !$isVoucherOrPerdana && (
+                str_contains($serviceLower, 'pulsa') || 
+                str_contains($serviceLower, 'telkomsel') || 
+                str_contains($serviceLower, 'indosat') || 
+                str_contains($serviceLower, 'tri') || 
+                str_contains($serviceLower, 'xl') || 
+                str_contains($serviceLower, 'axis') || 
+                str_contains($serviceLower, 'smartfren')
+            );
 
             $bankKeywords = ['bank', 'bca', 'bri', 'mandiri', 'bni', 'bsi', 'seabank', 'jago', 'cimb', 'permata', 'danamon', 'btn', 'bpd', 'transfer'];
             $isBank = false;
@@ -471,16 +479,16 @@ class PosController extends Controller
                 $matchedProductId = $pulsaData['product_id'];
             } elseif ($isBank) {
                 $costPrice = $this->calculateBankCostPrice($customPrice, $defaultProvider);
-                $adminFee  = $request->filled('admin_fee') ? (float) $request->input('admin_fee') : $this->calculateAdminFee($customPrice);
+                $adminFee   = $request->filled('admin_fee') ? (float) $request->input('admin_fee') : $this->calculateAdminFee($customPrice);
                 $sellingPrice = $customPrice + $adminFee;
             } elseif (str_contains($serviceLower, 'pln')) {
                 $costPrice = $this->calculatePlnCostPrice($customPrice);
-                $adminFee  = $request->filled('admin_fee') ? (float) $request->input('admin_fee') : $this->calculateAdminFee($customPrice);
+                $adminFee   = $request->filled('admin_fee') ? (float) $request->input('admin_fee') : $this->calculateAdminFee($customPrice);
                 $sellingPrice = $customPrice + $adminFee;
             } else {
-                $feePerak  = $this->getEwalletFeePerak($serviceType);
+                $feePerak   = $this->getEwalletFeePerak($serviceType);
                 $costPrice = $customPrice + $feePerak;
-                $adminFee  = $request->filled('admin_fee') ? (float) $request->input('admin_fee') : $this->calculateAdminFee($customPrice);
+                $adminFee   = $request->filled('admin_fee') ? (float) $request->input('admin_fee') : $this->calculateAdminFee($customPrice);
                 $sellingPrice = $customPrice + $adminFee;
             }
 
