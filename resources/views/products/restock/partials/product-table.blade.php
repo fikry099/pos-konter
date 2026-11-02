@@ -15,25 +15,13 @@
             <tbody class="divide-y divide-slate-100 text-xs sm:text-sm font-medium text-slate-700">
                 @forelse($stocks as $stockItem)
                     @php
-                        // Ambil model Product & Category dari relasi StoreProductStock
                         $product = $stockItem->product;
                         $cat = $product->category ?? null;
                         $parentCat = $cat?->parent ?? null;
                         $grandParentCat = $parentCat?->parent ?? null;
                     @endphp
 
-                    <!-- PENYESUAIAN 1: Tambahkan data-id milik product -->
-                    <tr class="product-row hover:bg-indigo-50/30 transition"
-                        data-id="{{ $product->id }}"
-                        data-category="{{ strtolower($cat->name ?? '') }}"
-                        data-cat-slug="{{ strtolower($cat->slug ?? '') }}"
-                        data-cat-name="{{ strtolower($cat->name ?? '') }}"
-                        data-parent-slug="{{ strtolower($parentCat->slug ?? '') }}"
-                        data-parent-name="{{ strtolower($parentCat->name ?? '') }}"
-                        data-grand-parent-slug="{{ strtolower($grandParentCat->slug ?? '') }}"
-                        data-name="{{ strtolower($product->name ?? '') }}"
-                        data-code="{{ strtolower($product->code ?? '') }}">
-
+                    <tr class="product-row hover:bg-indigo-50/30 transition">
                         <!-- KODE / NAMA PRODUK -->
                         <td class="py-3.5 px-4">
                             <span class="font-bold text-slate-800 block text-xs sm:text-sm">{{ $product->name ?? '-' }}</span>
@@ -67,7 +55,6 @@
 
                         <!-- STOK SAAT INI (CABANG) -->
                         <td class="py-3.5 px-4 text-center">
-                            <!-- PENYESUAIAN 2: Berikan id unik & data attribute pada badge stok -->
                             <span id="stock-badge-{{ $product->id }}" data-stock="{{ $stockItem->stock }}" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 font-black text-xs font-mono inline-block border border-slate-200 transition-all duration-300">
                                 <span id="stock-val-{{ $product->id }}">{{ $stockItem->stock }}</span> Pcs
                             </span>

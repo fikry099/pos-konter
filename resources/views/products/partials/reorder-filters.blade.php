@@ -3,7 +3,7 @@
     <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <button type="button" onclick="filterMainCategory('all', this)" class="main-cat-btn px-4 py-2 rounded-xl text-xs font-black transition whitespace-nowrap bg-indigo-600 text-white shadow-sm shadow-indigo-200 active:scale-95 cursor-pointer flex items-center gap-1.5">
             <i class="fa-solid fa-border-all"></i>
-            <span>Semua Barang Fisik (<span id="count_all_items">{{ $lowStockProducts->count() }}</span>)</span>
+            <span>Semua Barang Fisik (<span id="count_all_items">{{ $lowStockProducts->total() }}</span>)</span>
         </button>
 
         @foreach($categories as $cat)

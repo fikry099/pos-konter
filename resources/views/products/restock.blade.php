@@ -52,25 +52,65 @@
     <!-- 4. TABEL KATALOG PRODUK -->
     @include('products.restock.partials.product-table')
 
-    <!-- 5. CONTAINER PAGINASI (DINAMIS DARI JAVASCRIPT) -->
+    <!-- 5. CONTAINER PAGINASI (SERVER-SIDE LARAVEL PAGINATOR CUSTOM TERANG) -->
     <div id="pagination_container" class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-semibold text-slate-600">
+        <!-- SELECT PER PAGE -->
         <div class="flex items-center space-x-2">
             <span>Tampilkan</span>
-            <select id="items_per_page" onchange="changePerPage()" class="bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 font-bold text-slate-800 focus:outline-none cursor-pointer">
-                <option value="10" selected>10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
+            <select id="items_per_page" onchange="changePerPage(this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 font-bold text-slate-800 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                <option value="10" {{ request('per_page') == 10 ? 'selected' : '' }}>10</option>
+                <option value="25" {{ request('per_page', 25) == 25 ? 'selected' : '' }}>25</option>
+                <option value="50" {{ request('per_page') == 50 ? 'selected' : '' }}>50</option>
+                <option value="100" {{ request('per_page') == 100 ? 'selected' : '' }}>100</option>
             </select>
             <span>baris per halaman</span>
         </div>
 
+        <!-- INFO TEKS HANYA SATU (BAHASA INDONESIA) -->
         <div id="pagination_info" class="text-slate-500 font-medium text-[11px] sm:text-xs">
-            Menampilkan 0 dari 0 item
+            Menampilkan {{ $stocks->firstItem() ?? 0 }} - {{ $stocks->lastItem() ?? 0 }} dari {{ $stocks->total() }} item
         </div>
 
-        <div id="pagination_buttons" class="flex items-center space-x-1">
-            <!-- Tombol halaman akan di-generate otomatis via JS -->
+        <!-- TOMBOL ANGKA PAGINASI RINGKAS & TERANG -->
+        <div id="pagination_buttons" class="flex items-center space-x-1 shrink-0">
+            @if ($stocks->hasPages())
+                <nav role="navigation" aria-label="Pagination Navigation" class="flex items-center space-x-1">
+                    {{-- Previous Page Link --}}
+                    @if ($stocks->onFirstPage())
+                        <span class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold opacity-50 cursor-not-allowed">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        </span>
+                    @else
+                        <a href="{{ $stocks->previousPageUrl() }}" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                        </a>
+                    @endif
+
+                    {{-- Pagination Elements --}}
+                    @foreach ($stocks->getUrlRange(max(1, $stocks->currentPage() - 1), min($stocks->lastPage(), $stocks->currentPage() + 1)) as $page => $url)
+                        @if ($page == $stocks->currentPage())
+                            <span class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold shadow-xs shadow-indigo-200">
+                                {{ $page }}
+                            </span>
+                        @else
+                            <a href="{{ $url }}" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+                                {{ $page }}
+                            </a>
+                        @endif
+                    @endforeach
+
+                    {{-- Next Page Link --}}
+                    @if ($stocks->hasMorePages())
+                        <a href="{{ $stocks->nextPageUrl() }}" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition">
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </a>
+                    @else
+                        <span class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold opacity-50 cursor-not-allowed">
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </span>
+                    @endif
+                </nav>
+            @endif
         </div>
     </div>
 
@@ -85,72 +125,33 @@
 @include('products.restock.partials.restock-modal')
 
 <script>
-    let activeCategory = 'all';
-    let activeSubFilter = '';
+    // FUNGSI GANTI PER PAGE VIA URL
+    function changePerPage(val) {
+        let url = new URL(window.location.href);
+        url.searchParams.set('per_page', val);
+        url.searchParams.set('page', 1);
+        window.location.href = url.toString();
+    }
 
-    // --- VARIABEL UTAMA PAGINASI ---
-    let currentPage = 1;
-    let itemsPerPage = 10;
-    let visibleRows = [];
-
-    const categoryBrandMap = {
-        'all': {
-            label: 'Filter Cepat:',
-            items: [
-                { name: 'Semua', key: '' },
-                { name: 'Voucher', key: 'voucher' },
-                { name: 'Perdana', key: 'perdana' },
-                { name: 'Proteksi', key: 'proteksi' },
-                { name: 'Power', key: 'power' },
-                { name: 'Audio', key: 'audio' },
-                { name: 'Penyimpanan', key: 'penyimpanan' }
-            ]
-        },
-        'voucher': {
-            label: 'Operator Voucher:',
-            items: [
-                { name: 'Semua Operator', key: '' },
-                { name: 'Telkomsel', key: 'telkomsel' },
-                { name: 'Indosat', key: 'indosat' },
-                { name: 'XL Axiata', key: 'xl' },
-                { name: 'Tri (3)', key: 'tri' },
-                { name: 'Axis', key: 'axis' },
-                { name: 'Smartfren', key: 'smartfren' }
-            ]
-        },
-        'perdana': {
-            label: 'Operator Perdana:',
-            items: [
-                { name: 'Semua Operator', key: '' },
-                { name: 'Telkomsel', key: 'telkomsel' },
-                { name: 'Indosat', key: 'indosat' },
-                { name: 'XL Axiata', key: 'xl' },
-                { name: 'Tri (3)', key: 'tri' },
-                { name: 'Axis', key: 'axis' },
-                { name: 'Smartfren', key: 'smartfren' }
-            ]
-        },
-        'aksesoris': {
-            label: 'Sub Kategori Aksesoris:',
-            items: [
-                { name: 'Semua Aksesoris', key: '' },
-                { name: 'Proteksi', key: 'proteksi' },
-                { name: 'Power', key: 'power' },
-                { name: 'Audio', key: 'audio' },
-                { name: 'Penyimpanan', key: 'penyimpanan' },
-                { name: 'Mount & Stand', key: 'mount' }
-            ]
-        }
-    };
-
-    document.addEventListener('DOMContentLoaded', function() {
-        renderSubFilterPills('all');
-        filterProductsTable();
-    });
+    // SUBMIT FORM SEARCH SINKRON URL
+    let searchTimeout = null;
+    function handleSearchInput(val) {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            let url = new URL(window.location.href);
+            if (val.trim()) {
+                url.searchParams.set('search', val.trim());
+            } else {
+                url.searchParams.delete('search');
+            }
+            url.searchParams.set('page', 1);
+            window.location.href = url.toString();
+        }, 600);
+    }
 
     // --- FUNGSI SUBMIT RESTOK VIA AJAX MENGGUNAKAN SWEETALERT2 ---
     function submitRestockFormAjax(e) {
-        if (e) e.preventDefault(); // Mencegah reload halaman
+        if (e) e.preventDefault();
 
         const formElement = document.getElementById('restock_form');
         const btnSubmit = formElement.querySelector('button[type="submit"]');
@@ -182,13 +183,9 @@
                 const productId = formData.get('product_id');
                 const addedQty = parseInt(formData.get('quantity') || formData.get('qty_add') || 0, 10);
 
-                // 1. Update angka stok di baris tabel secara instan
                 updateTableRowStock(productId, addedQty, data.new_stock);
-
-                // 2. Tutup Modal
                 closeRestockModal();
 
-                // 3. Tampilkan Notifikasi Toast SweetAlert2
                 Swal.fire({
                     icon: 'success',
                     title: 'Restok Berhasil!',
@@ -203,7 +200,6 @@
                     }
                 });
 
-                // 4. Reset isi form modal
                 formElement.reset();
             } else {
                 Swal.fire({
@@ -233,7 +229,6 @@
 
     // UPDATE ANGKA STOK DI TABEL SECARA REALTIME SESUAI ID PRODUK
     function updateTableRowStock(productId, addedQty, serverNewStock = null) {
-        // 1. Cari elemen span angka stok spesifik berdasarkan ID produk
         const stockValEl = document.getElementById(`stock-val-${productId}`);
         const stockBadgeEl = document.getElementById(`stock-badge-${productId}`);
 
@@ -241,11 +236,9 @@
             let currentStock = parseInt(stockValEl.innerText.trim(), 10) || 0;
             let finalStock = (serverNewStock !== null && serverNewStock !== undefined) ? serverNewStock : (currentStock + addedQty);
             
-            // Tampilkan angka stok baru di layar
             stockValEl.innerText = finalStock;
             stockBadgeEl.setAttribute('data-stock', finalStock);
 
-            // Animasikan warna hijau sejenak untuk memberi efek visual berhasil
             stockBadgeEl.classList.remove('bg-slate-100', 'text-slate-800', 'border-slate-200');
             stockBadgeEl.classList.add('bg-emerald-500', 'text-white', 'border-emerald-600', 'scale-110');
 
@@ -255,7 +248,6 @@
             }, 1800);
         }
 
-        // 2. Update atribut data-stock di modal restok agar data modal selalu sinkron
         const modalOpt = document.querySelector(`.modal-product-option[value="${productId}"]`);
         if (modalOpt) {
             let currentModalStock = parseInt(modalOpt.getAttribute('data-stock') || 0, 10);
@@ -264,193 +256,7 @@
         }
     }
 
-    function switchCategoryTab(catKey, btnElement) {
-        activeCategory = catKey.toLowerCase();
-        activeSubFilter = '';
-
-        document.querySelectorAll('.category-tab').forEach(btn => {
-            btn.className = 'category-tab bg-slate-50 text-slate-700 hover:bg-slate-100 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shrink-0 border border-slate-200/80 whitespace-nowrap cursor-pointer';
-        });
-        btnElement.className = 'category-tab active-tab bg-indigo-600 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center space-x-1.5 shrink-0 shadow-md shadow-indigo-200 whitespace-nowrap cursor-pointer';
-
-        renderSubFilterPills(activeCategory);
-        filterProductsTable();
-    }
-
-    function renderSubFilterPills(categoryKey) {
-        let container = document.getElementById('provider_pills_container');
-        let labelEl = document.getElementById('filter_label');
-        let config = categoryBrandMap[categoryKey] || categoryBrandMap['all'];
-        
-        labelEl.innerText = config.label;
-        container.innerHTML = '';
-
-        config.items.forEach((item, index) => {
-            let isDefault = index === 0;
-            let btn = document.createElement('button');
-            btn.type = 'button';
-            btn.setAttribute('onclick', `filterSubCategory('${item.key}', this)`);
-            btn.className = `prov-pill ${isDefault ? 'bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold'} text-[11px] px-3 py-1 rounded-lg shrink-0 transition whitespace-nowrap cursor-pointer`;
-            btn.innerText = item.name;
-            container.appendChild(btn);
-        });
-    }
-
-    function filterSubCategory(subKeyword, btnElement) {
-        activeSubFilter = subKeyword.toLowerCase();
-
-        document.querySelectorAll('.prov-pill').forEach(btn => {
-            btn.className = 'prov-pill bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] px-3 py-1 rounded-lg shrink-0 transition whitespace-nowrap cursor-pointer';
-        });
-        btnElement.className = 'prov-pill bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold px-3 py-1 rounded-lg shrink-0 transition whitespace-nowrap cursor-pointer';
-
-        filterProductsTable();
-    }
-
-    const subCategoryMapping = {
-        'proteksi': ['proteksi', 'casing', 'tempered-glass', 'hydrogel'],
-        'power': ['power', 'charger', 'kabel-data', 'power-bank'],
-        'audio': ['audio', 'tws', 'headset', 'bluetooth-speaker'],
-        'penyimpanan': ['penyimpanan', 'flashdisk', 'memory-card'],
-        'mount': ['mount-stand', 'holder', 'ring-light-tripod']
-    };
-
-    function filterProductsTable() {
-        let searchKeyword = document.getElementById('search_product_input').value.toLowerCase().trim();
-        let rows = document.querySelectorAll('.product-row');
-        
-        visibleRows = [];
-
-        rows.forEach(row => {
-            let catData = (row.getAttribute('data-category') || '').toLowerCase();
-            let catSlug = (row.getAttribute('data-cat-slug') || '').toLowerCase();
-            let catName = (row.getAttribute('data-cat-name') || '').toLowerCase();
-            let parentSlug = (row.getAttribute('data-parent-slug') || '').toLowerCase();
-            let parentName = (row.getAttribute('data-parent-name') || '').toLowerCase();
-            let grandParentSlug = (row.getAttribute('data-grand-parent-slug') || '').toLowerCase();
-            
-            let name = (row.getAttribute('data-name') || '').toLowerCase();
-            let code = (row.getAttribute('data-code') || '').toLowerCase();
-
-            let matchCat = false;
-            if (activeCategory === 'all') {
-                matchCat = true;
-            } else if (activeCategory === 'perdana') {
-                matchCat = catData.includes('perdana') || catData.includes('kartu') || parentSlug.includes('perdana') || catSlug.includes('perdana');
-            } else if (activeCategory === 'aksesoris') {
-                matchCat = catData.includes('aksesoris') || parentSlug.includes('aksesoris') || grandParentSlug.includes('aksesoris') || parentName.includes('aksesoris');
-            } else {
-                matchCat = catData.includes(activeCategory);
-            }
-
-            let matchSub = true;
-            if (activeSubFilter !== '') {
-                let allowedKeys = subCategoryMapping[activeSubFilter] || [activeSubFilter];
-                let isMatched = allowedKeys.some(key => 
-                    catSlug.includes(key) || parentSlug.includes(key) || catName.includes(key) || parentName.includes(key) || name.includes(key)
-                );
-                matchSub = isMatched;
-            }
-
-            let matchSearch = true;
-            if (searchKeyword !== '') {
-                matchSearch = name.includes(searchKeyword) || code.includes(searchKeyword) || catData.includes(searchKeyword);
-            }
-
-            if (matchCat && matchSub && matchSearch) {
-                visibleRows.push(row);
-            } else {
-                row.classList.add('hidden');
-            }
-        });
-
-        currentPage = 1;
-        renderPagination();
-    }
-
-    // --- SISTEM PAGINASI CLIENT-SIDE ---
-
-    function renderPagination() {
-        let totalItems = visibleRows.length;
-        let totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
-
-        if (currentPage > totalPages) currentPage = totalPages;
-
-        let start = (currentPage - 1) * itemsPerPage;
-        let end = start + itemsPerPage;
-
-        // Sembunyikan semua baris terlebih dahulu
-        document.querySelectorAll('.product-row').forEach(row => row.classList.add('hidden'));
-
-        // Tampilkan hanya baris yang masuk ke halaman aktif
-        visibleRows.slice(start, end).forEach(row => row.classList.remove('hidden'));
-
-        // Update teks informasi item
-        let infoEl = document.getElementById('pagination_info');
-        if (totalItems === 0) {
-            infoEl.innerText = 'Menampilkan 0 dari 0 item';
-        } else {
-            let showingStart = start + 1;
-            let showingEnd = Math.min(end, totalItems);
-            infoEl.innerText = `Menampilkan ${showingStart} - ${showingEnd} dari ${totalItems} item`;
-        }
-
-        // Render tombol angka paginasi
-        let btnContainer = document.getElementById('pagination_buttons');
-        btnContainer.innerHTML = '';
-
-        // Tombol Prev
-        let prevBtn = document.createElement('button');
-        prevBtn.type = 'button';
-        prevBtn.disabled = currentPage === 1;
-        prevBtn.onclick = () => goToPage(currentPage - 1);
-        prevBtn.className = `px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold transition cursor-pointer ${currentPage === 1 ? 'opacity-40 cursor-not-allowed bg-slate-50 text-slate-400' : 'bg-white hover:bg-slate-50 text-slate-700'}`;
-        prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left text-[10px]"></i>';
-        btnContainer.appendChild(prevBtn);
-
-        // Angka Halaman
-        for (let i = 1; i <= totalPages; i++) {
-            if (totalPages > 5 && (i < currentPage - 1 || i > currentPage + 1) && i !== 1 && i !== totalPages) {
-                if (i === currentPage - 2 || i === currentPage + 2) {
-                    let dots = document.createElement('span');
-                    dots.className = 'px-1.5 text-xs text-slate-400';
-                    dots.innerText = '...';
-                    btnContainer.appendChild(dots);
-                }
-                continue;
-            }
-
-            let pageBtn = document.createElement('button');
-            pageBtn.type = 'button';
-            pageBtn.onclick = () => goToPage(i);
-            pageBtn.className = `px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${i === currentPage ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white border border-slate-200 hover:bg-slate-50 text-slate-700'}`;
-            pageBtn.innerText = i;
-            btnContainer.appendChild(pageBtn);
-        }
-
-        // Tombol Next
-        let nextBtn = document.createElement('button');
-        nextBtn.type = 'button';
-        nextBtn.disabled = currentPage === totalPages || totalItems === 0;
-        nextBtn.onclick = () => goToPage(currentPage + 1);
-        nextBtn.className = `px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold transition cursor-pointer ${(currentPage === totalPages || totalItems === 0) ? 'opacity-40 cursor-not-allowed bg-slate-50 text-slate-400' : 'bg-white hover:bg-slate-50 text-slate-700'}`;
-        nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right text-[10px]"></i>';
-        btnContainer.appendChild(nextBtn);
-    }
-
-    function goToPage(page) {
-        currentPage = page;
-        renderPagination();
-    }
-
-    function changePerPage() {
-        itemsPerPage = parseInt(document.getElementById('items_per_page').value) || 10;
-        currentPage = 1;
-        renderPagination();
-    }
-
     // --- LOGIKA CASCADE HIRARKI KATEGORI DI MODAL RESTOK ---
-
     function openRestockModal(productId = null, catId = null, parentId = null, grandParentId = null) {
         const modal = document.getElementById('restock_modal');
         const mainSelect = document.getElementById('modal_main_category');
@@ -458,7 +264,6 @@
         const subL2Select = document.getElementById('modal_sub_l2_select');
         const productSelect = document.getElementById('modal_product_select');
 
-        // Reset seluruh dropdown modal
         mainSelect.value = '';
         subL1Select.value = '';
         subL2Select.value = '';
@@ -470,7 +275,6 @@
         document.getElementById('current_stock_badge_container').classList.add('hidden');
         productSelect.removeAttribute('required');
 
-        // Jika diklik langsung dari tombol baris tabel
         if (productId) {
             let mainCatId = grandParentId ? grandParentId : (parentId ? parentId : catId);
             
@@ -507,7 +311,6 @@
         document.getElementById('restock_modal').classList.add('hidden');
     }
 
-    // 1. HANDLER KATEGORI UTAMA (LEVEL 1)
     function handleModalMainCategoryChange() {
         let mainSelect = document.getElementById('modal_main_category');
         let parentId = String(mainSelect.value);
@@ -559,7 +362,6 @@
         }
     }
 
-    // 2. HANDLER SUB-KATEGORI (LEVEL 2)
     function handleModalSubL1Change() {
         let mainId = String(document.getElementById('modal_main_category').value);
         let subL1Select = document.getElementById('modal_sub_l1_select');
@@ -597,7 +399,6 @@
         }
     }
 
-    // 3. HANDLER SUB-LEVEL 2 (LEVEL 3)
     function handleModalSubL2Change() {
         let mainId = String(document.getElementById('modal_main_category').value);
         let subL1Id = String(document.getElementById('modal_sub_l1_select').value);
@@ -611,7 +412,6 @@
         }
     }
 
-    // 4. MENGAPLIKASIKAN FILTER DAN MENAMPILKAN DROPDOWN PRODUK
     function showModalProducts(mainId, subL1Id, subL2Id) {
         let productContainer = document.getElementById('modal_product_container');
         let productSelect = document.getElementById('modal_product_select');
@@ -652,7 +452,6 @@
         }
     }
 
-    // FUNCTION UNTUK MENG-UPDATE INFO STOK DI ATAS FORM INPUT
     function updateProductStockBadge() {
         let productSelect = document.getElementById('modal_product_select');
         let selectedOption = productSelect.options[productSelect.selectedIndex];
@@ -668,19 +467,13 @@
         }
     }
 
-    // FUNGSI UNTUK MEMBAWA FILTER AKTIF KE URL EXPORT EXCEL
     function triggerExportExcel(e) {
         e.preventDefault();
         
-        let searchVal = document.getElementById('search_product_input').value.trim();
+        let urlParams = new URLSearchParams(window.location.search);
         let baseUrl = "{{ route('restocks.export_excel') }}";
         
-        let params = new URLSearchParams();
-        if (searchVal) params.append('search', searchVal);
-        if (activeCategory && activeCategory !== 'all') params.append('category', activeCategory);
-        if (activeSubFilter) params.append('sub_filter', activeSubFilter);
-
-        let finalUrl = baseUrl + (params.toString() ? '?' + params.toString() : '');
+        let finalUrl = baseUrl + (urlParams.toString() ? '?' + urlParams.toString() : '');
         window.location.href = finalUrl;
     }
 </script>

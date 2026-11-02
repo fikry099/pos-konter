@@ -12,22 +12,19 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ProductController extends Controller
 {
-    /**
-     * Helper privat untuk menentukan store_id cabang yang sedang aktif
-     */
     private function getActiveStoreId()
     {
         return session('selected_store_id') ?? auth()->user()->store_id ?? 1;
     }
 
     /**
-     * Menampilkan Daftar Seluruh Produk (Beserta Stok & Harga Cabang Aktif)
+     * Menampilkan Daftar Seluruh Produk dengan Server-Side Pagination
      */
     public function index(Request $request)
     {
         $storeId = $this->getActiveStoreId();
+        $perPage = $request->input('per_page', 25);
 
-        // Mengambil seluruh produk yang relevan dengan cabang aktif
         $query = Product::select('id', 'category_id', 'name', 'code', 'type', 'cost_price', 'selling_price', 'is_active')
             ->where(function ($q) use ($storeId) {
                 $q->where('type', 'digital')
@@ -47,23 +44,47 @@ class ProductController extends Controller
                 }
             ]);
 
-        if ($request->filled('category_id')) {
-            $query->where('category_id', $request->category_id);
-        }
-
-        if ($request->filled('search')) {
-            $search = strtolower(trim($request->search));
-            $query->where(function($q) use ($search) {
-                $q->whereRaw('LOWER(products.name) LIKE ?', ["%{$search}%"])
-                ->orWhereRaw('LOWER(products.code) LIKE ?', ["%{$search}%"]);
+        // Filter Utama Kategori (Perbaikan Multi-Level Parent)
+        if ($request->filled('category') && $request->category !== 'all') {
+            $catKey = strtolower($request->category);
+            $query->whereHas('category', function ($q) use ($catKey) {
+                $q->where('slug', 'like', "%{$catKey}%")
+                  ->orWhere('name', 'like', "%{$catKey}%")
+                  ->orWhereHas('parent', function ($qp) use ($catKey) {
+                      $qp->where('slug', 'like', "%{$catKey}%")
+                        ->orWhere('name', 'like', "%{$catKey}%")
+                        ->orWhereHas('parent', function ($qpp) use ($catKey) {
+                            $qpp->where('slug', 'like', "%{$catKey}%")
+                                ->orWhere('name', 'like', "%{$catKey}%");
+                        });
+                  });
             });
         }
 
-        // Gunakan get() agar seluruh 533 data dikirim ke View untuk diolah oleh JavaScript Filter
-        $products = $query->latest()->get();
+        // Sub Filter
+        if ($request->filled('sub_filter')) {
+            $subKey = strtolower($request->sub_filter);
+            $query->where(function ($q) use ($subKey) {
+                $q->where('name', 'like', "%{$subKey}%")
+                  ->orWhereHas('category', function ($qc) use ($subKey) {
+                      $qc->where('slug', 'like', "%{$subKey}%")
+                        ->orWhere('name', 'like', "%{$subKey}%");
+                  });
+            });
+        }
 
-        // Overwrite harga modal & harga jual jika ada penyesuaian khusus cabang
-        $products->transform(function ($product) {
+        // Filter Pencarian Text
+        if ($request->filled('search')) {
+            $search = strtolower(trim($request->search));
+            $query->where(function($q) use ($search) {
+                $q->where('products.name', 'like', "%{$search}%")
+                  ->orWhere('products.code', 'like', "%{$search}%");
+            });
+        }
+
+        $products = $query->latest()->paginate($perPage)->withQueryString();
+
+        $products->getCollection()->transform(function ($product) {
             $storeStock = $product->stocks->first();
             if ($storeStock) {
                 if ($storeStock->selling_price !== null) $product->selling_price = $storeStock->selling_price;
@@ -75,9 +96,6 @@ class ProductController extends Controller
         return view('products.index', compact('products', 'storeId'));
     }
 
-    /**
-     * Menampilkan Form Tambah Produk
-     */
     public function create()
     {
         $categories = Category::whereNull('parent_id')
@@ -92,9 +110,6 @@ class ProductController extends Controller
         return view('products.create', compact('categories'));
     }
 
-    /**
-     * Menyimpan Produk Baru ke Database (Beserta Inisialisasi Stok & Harga Cabang Aktif)
-     */
     public function store(Request $request)
     {
         $request->validate([
@@ -108,7 +123,6 @@ class ProductController extends Controller
             'min_stock'     => 'required_if:type,physical|nullable|numeric|min:0',
         ]);
 
-        // 1. Buat Master Katalog Produk
         $product = Product::create([
             'category_id'   => $request->category_id,
             'name'          => $request->name,
@@ -121,7 +135,6 @@ class ProductController extends Controller
             'is_active'     => $request->has('is_active'),
         ]);
 
-        // 2. Daftarkan Stok & Harga ke Cabang Aktif Saat Ini (Baik Fisik Maupun Digital)
         $storeId = $this->getActiveStoreId();
         StoreProductStock::create([
             'store_id'      => $storeId,
@@ -132,17 +145,12 @@ class ProductController extends Controller
             'selling_price' => $request->selling_price,
         ]);
 
-        return redirect()->route('products.index')->with('success', 'Produk berhasil ditambahkan dan stok/harga cabang telah terdaftar!');
+        return redirect()->route('products.index')->with('success', 'Produk berhasil ditambahkan!');
     }
 
-    /**
-     * Menampilkan Form Edit Produk (MEMUAT STOK & HARGA CABANG AKTIF)
-     */
     public function edit($id)
     {
         $product = Product::findOrFail($id);
-        
-        // AMBIL HANYA KATALOG UTAMA (LEVEL 1) BESERTA RELASI ANAKNYA
         $categories = Category::whereNull('parent_id')
             ->select('id', 'name', 'slug', 'parent_id')
             ->with([
@@ -157,7 +165,6 @@ class ProductController extends Controller
             ->where('product_id', $product->id)
             ->first();
 
-        // Tempelkan nilai stok & harga spesifik cabang ke objek $product
         $product->current_store_stock = $storeStock ? $storeStock->stock : 0;
         $product->current_min_stock   = $storeStock ? $storeStock->min_stock : 5;
         
@@ -169,9 +176,6 @@ class ProductController extends Controller
         return view('products.edit', compact('product', 'categories'));
     }
 
-    /**
-     * Mengubah Data Produk & Stok/Harga Cabang di Database
-     */
     public function update(Request $request, $id)
     {
         $product = Product::findOrFail($id);
@@ -186,7 +190,6 @@ class ProductController extends Controller
             'min_stock'     => 'required_if:type,physical|nullable|numeric|min:0',
         ]);
 
-        // 1. Update Master Informasi Produk (Tanpa Merubah Harga Global Cabang Lain)
         $product->update([
             'category_id' => $request->category_id,
             'name'        => $request->name,
@@ -195,7 +198,6 @@ class ProductController extends Controller
             'is_active'   => $request->has('is_active'),
         ]);
 
-        // 2. Update Stok & Harga Khusus Cabang Aktif Saat Ini (Semua Jenis Barang)
         $storeId = $this->getActiveStoreId();
         StoreProductStock::updateOrCreate(
             [
@@ -205,21 +207,17 @@ class ProductController extends Controller
             [
                 'stock'         => $request->type === 'physical' ? ($request->stock ?? 0) : 0,
                 'min_stock'     => $request->type === 'physical' ? ($request->min_stock ?? 5) : 0,
-                'cost_price'    => $request->cost_price,    // Spesifik Cabang Aktif
-                'selling_price' => $request->selling_price, // Spesifik Cabang Aktif
+                'cost_price'    => $request->cost_price,
+                'selling_price' => $request->selling_price,
             ]
         );
 
-        return redirect()->route('products.index')->with('success', 'Data produk dan harga khusus cabang berhasil diperbarui!');
+        return redirect()->route('products.index')->with('success', 'Data produk berhasil diperbarui!');
     }
 
-    /**
-     * Menghapus Produk
-     */
     public function destroy($id)
     {
         $product = Product::findOrFail($id);
-        
         StoreProductStock::where('product_id', $product->id)->delete();
         $product->delete();
 
@@ -227,70 +225,104 @@ class ProductController extends Controller
     }
 
     /**
-     * Menampilkan Rekomendasi Restok / Order Voucher & Barang Fisik
+     * Menampilkan Rekomendasi Reorder dengan Server-Side Pagination & Agregasi Terpisah
      */
-    public function reorderOrder()
+    public function reorderOrder(Request $request)
     {
         $storeId = $this->getActiveStoreId();
+        $perPage = $request->input('per_page', 25);
 
-        // Ambil seluruh produk fisik aktif yang stok cabang kurang dari min_stock
-        $lowStockProducts = StoreProductStock::with([
+        $query = StoreProductStock::with([
                 'product' => function ($qp) {
                     $qp->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'cost_price')
-                       ->with('category.parent.parent');
+                    ->with('category.parent.parent');
                 }
             ])
             ->where('store_id', $storeId)
             ->whereHas('product', function ($query) {
-                $query->where('type', 'physical')
-                    ->where('is_active', true);
+                $query->where('type', 'physical')->where('is_active', true);
             })
-            ->whereColumn('stock', '<', 'min_stock')
-            ->get();
+            ->whereColumn('stock', '<', 'min_stock');
 
-        if ($lowStockProducts->isEmpty()) {
-            session()->flash('info', 'Semua stok produk fisik di cabang ini masih mencukupi.');
+        // Filter Pencarian Text
+        if ($request->filled('search')) {
+            $search = trim($request->search);
+            $query->whereHas('product', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%");
+            });
         }
 
-        // Ambil kategori utama beserta anak kategorinya
+        // Hitung total dari seluruh database (bukan per halaman)
+        $totalItemTypes = (clone $query)->count();
+        $totalPcsOrder = (clone $query)->selectRaw('SUM(min_stock - stock) as total_pcs')->value('total_pcs') ?? 0;
+        
+        // Hasil paginasi untuk tabel
+        $lowStockProducts = $query->paginate($perPage)->withQueryString();
+
         $categories = Category::whereNull('parent_id')
             ->select('id', 'name', 'slug')
             ->with('allChildren:id,parent_id,name,slug')
             ->get();
 
-        return view('products.reorder', compact('lowStockProducts', 'categories'));
+        return view('products.reorder', compact('lowStockProducts', 'categories', 'totalItemTypes', 'totalPcsOrder'));
     }
-
     /**
-     * Menampilkan Halaman Restok Khusus Karyawan & Owner
+     * Menampilkan Halaman Restok dengan Server-Side Pagination
      */
-    public function restockView()
+    public function restockView(Request $request)
     {
         $storeId = $this->getActiveStoreId();
-        $stocks = StoreProductStock::with([
+        $perPage = $request->input('per_page', 25);
+
+        $query = StoreProductStock::with([
                 'product' => function ($q) {
                     $q->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'is_active')
-                       ->with('category:id,name,parent_id');
+                    ->with('category:id,name,parent_id');
                 }
             ])
             ->where('store_id', $storeId)
             ->whereHas('product', function ($q) {
                 $q->where('type', 'physical')->where('is_active', true);
-            })
-            ->get();
+            });
 
+        // 1. Filter Pencarian Text
+        if ($request->filled('search')) {
+            $search = trim($request->search);
+            $query->whereHas('product', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%");
+            });
+        }
+
+        // 2. Filter Kategori (Perbaikan Multi-Level Parent)
+        if ($request->filled('category') && $request->category !== 'all') {
+            $catKey = strtolower($request->category);
+            $query->whereHas('product.category', function ($q) use ($catKey) {
+                $q->where('slug', 'like', "%{$catKey}%")
+                ->orWhere('name', 'like', "%{$catKey}%")
+                ->orWhereHas('parent', function ($qp) use ($catKey) {
+                    $qp->where('slug', 'like', "%{$catKey}%")
+                        ->orWhere('name', 'like', "%{$catKey}%")
+                        ->orWhereHas('parent', function ($qpp) use ($catKey) {
+                            $qpp->where('slug', 'like', "%{$catKey}%")
+                                ->orWhere('name', 'like', "%{$catKey}%");
+                        });
+                });
+            });
+        }
+
+        $stocks = $query->latest()->paginate($perPage)->withQueryString();
         $products = $stocks;
+
         $categories = Category::whereNull('parent_id')
             ->select('id', 'name', 'slug')
             ->with('allChildren:id,parent_id,name,slug')
             ->get();
 
-        return view('products.restock', compact('stocks', 'products', 'categories'));
+        return view('products.restock', compact('stocks', 'products', 'categories', 'storeId'));
     }
 
-    /**
-     * Memproses Penambahan Kuantitas Stok
-     */
     public function processRestock(Request $request)
     {
         $qtyAdd = $request->input('qty_add') ?? $request->input('quantity');
@@ -348,9 +380,6 @@ class ProductController extends Controller
         return redirect()->back()->with('success', $message);
     }
 
-    /**
-     * Ekspor Laporan Stok ke Excel (.xlsx)
-     */
     public function exportExcel(Request $request)
     {
         $storeId = $this->getActiveStoreId();
@@ -370,29 +399,6 @@ class ProductController extends Controller
             $query->whereHas('product', function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('code', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('category')) {
-            $catKey = strtolower($request->category);
-            $query->whereHas('product.category', function ($q) use ($catKey) {
-                $q->where('slug', 'like', "%{$catKey}%")
-                  ->orWhere('name', 'like', "%{$catKey}%")
-                  ->orWhereHas('parent', function ($qp) use ($catKey) {
-                      $qp->where('slug', 'like', "%{$catKey}%")
-                        ->orWhere('name', 'like', "%{$catKey}%");
-                  });
-            });
-        }
-
-        if ($request->filled('sub_filter')) {
-            $subKey = strtolower($request->sub_filter);
-            $query->whereHas('product', function ($q) use ($subKey) {
-                $q->where('name', 'like', "%{$subKey}%")
-                  ->orWhereHas('category', function ($qc) use ($subKey) {
-                      $qc->where('slug', 'like', "%{$subKey}%")
-                        ->orWhere('name', 'like', "%{$subKey}%");
-                  });
             });
         }
 

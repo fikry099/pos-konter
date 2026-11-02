@@ -8,16 +8,6 @@ use Illuminate\Database\Seeder;
 
 class ReassignAccessoryProductsSeeder extends Seeder
 {
-    /**
-     * Memindahkan produk aksesoris yang category_id-nya salah nyasar
-     * (misal ke kategori "Aksesoris HP" yang flat/tanpa parent, atau ke level
-     * "Proteksi"/"Power" saja) ke kategori LEAF yang tepat sesuai struktur
-     * yang dibuat AksesorisSeeder (Casing, Charger, TWS, dst).
-     *
-     * Jalankan SETELAH AksesorisSeeder.
-     */
-
-    // slug leaf => kata kunci yang dicari di nama produk (lowercase)
     private array $keywordMap = [
         'casing'            => ['softcase', 'hardcase', 'case', 'casing', 'sarung'],
         'tempered-glass'    => ['tempered', 'anti gores', 'screen protector', 'screen guard'],

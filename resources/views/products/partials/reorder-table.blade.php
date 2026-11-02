@@ -22,27 +22,26 @@
             <tbody class="divide-y divide-slate-100 text-xs sm:text-sm font-medium text-slate-700">
                 @forelse($lowStockProducts as $stockItem)
                     @php
-                        $prod =$stockItem->product;
+                        $prod = $stockItem->product;
                         $currentStock = (int)$stockItem->stock;
                         $maxStock = (int) ($stockItem->min_stock ?? 5);
-                        $saranOrder = max(1, $maxStock -$currentStock);
+                        $saranOrder = max(1, $maxStock - $currentStock);
 
-                        // Ambil Seluruh Hirarki Kategori (Parent Utama -> Sub Kategori)
+                        // Ambil Seluruh Hirarki Kategori
                         $cat = $prod ? $prod->category : null;
-                        $catNamePath = [];$catSlugPath = [];
-                        $currCat =$cat;
+                        $catNamePath = []; $catSlugPath = [];
+                        $currCat = $cat;
 
                         while($currCat) {
-                            array_unshift($catNamePath,$currCat->name);
+                            array_unshift($catNamePath, $currCat->name);
                             if (!empty($currCat->slug)) {
                                 array_unshift($catSlugPath, strtolower($currCat->slug));
                             }
-                            $currCat =$currCat->parent;
+                            $currCat = $currCat->parent;
                         }
 
-                        $categoryString = implode(' > ', $catNamePath);$categoryAllSlugs = implode(' ', $catSlugPath) . ' ' . strtolower($categoryString);
-                        
-                        // Buat data subkategori spesifik untuk pencarian
+                        $categoryString = implode(' > ', $catNamePath);
+                        $categoryAllSlugs = implode(' ', $catSlugPath) . ' ' . strtolower($categoryString);
                         $subCategorySearch = strtolower($cat?->name ?? '') . ' ' . strtolower($cat?->slug ?? '') . ' ' . strtolower($categoryString);
                     @endphp
                     <tr class="hover:bg-indigo-50/40 transition item-row" 
@@ -130,15 +129,17 @@
     let filteredReorderRows = [];
 
     document.addEventListener('DOMContentLoaded', function() {
-        if (typeof applyReorderFilters === 'function') {
-            applyReorderFilters();
-        } else {
-            renderReorderPagination();
-        }
+        // Tandai seluruh baris agar visible saat awal load
+        document.querySelectorAll('#reorderTable .item-row').forEach(row => {
+            row.setAttribute('data-filtered-visible', 'true');
+        });
+
+        renderReorderPagination();
     });
 
     function renderReorderPagination() {
-        filteredReorderRows = Array.from(document.querySelectorAll('#reorderTable .item-row')).filter(r => r.getAttribute('data-filtered-visible') !== 'false');
+        filteredReorderRows = Array.from(document.querySelectorAll('#reorderTable .item-row'))
+            .filter(r => r.getAttribute('data-filtered-visible') !== 'false');
         
         let totalItems = filteredReorderRows.length;
         let infoText = document.getElementById('reorder_pagination_info');
