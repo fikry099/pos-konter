@@ -49,6 +49,11 @@
                 <i class="fa-solid fa-plug text-purple-500"></i>
                 <span>Aksesoris</span>
             </a>
+            <a href="{{ request()->fullUrlWithQuery(['category' => 'pln', 'sub_filter' => null, 'page' => 1]) }}" 
+            class="category-tab {{ $currentCat == 'pln' ? 'bg-indigo-600 text-white font-extrabold shadow-sm shadow-indigo-200' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 font-bold' }} px-3.5 py-2.5 rounded-xl text-xs transition flex items-center space-x-1.5 shrink-0 border border-slate-200/80 active:scale-95">
+                <i class="fa-solid fa-bolt text-amber-500"></i>
+                <span>PLN / Listrik</span>
+            </a>
         </div>
     </div>
 
@@ -123,13 +128,20 @@
                 'label' => 'SUB-KATEGORI AKSESORIS:',
                 'items' => [
                     ['name' => 'Semua Aksesoris', 'key' => ''],
-                    ['name' => 'Cable Data & AUX', 'key' => 'kabel'],
-                    ['name' => 'Adaptor Charger', 'key' => 'charger'],
+                    ['name' => 'Cable Data & AUX', 'key' => 'cable'],
+                    ['name' => 'Kepala Adaptor', 'key' => 'adaptor-kepala'],
+                    ['name' => 'Charger Set & Car', 'key' => 'adaptor-set-car'],
                     ['name' => 'Softcase & Cover', 'key' => 'softcase'],
-                    ['name' => 'Tempered Glass', 'key' => 'tempered-glass'],
+                    ['name' => 'Tempered Glass', 'key' => 'antigores'],
                     ['name' => 'Headset & Audio', 'key' => 'audio'],
                     ['name' => 'Powerbank', 'key' => 'powerbank'],
                     ['name' => 'Penyimpanan', 'key' => 'penyimpanan'],
+                ]
+            ],
+            'pln' => [
+                'label' => 'JENIS PRODUK PLN:',
+                'items' => [
+                    ['name' => 'Semua Produk PLN', 'key' => ''],
                 ]
             ],
         ];

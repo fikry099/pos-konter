@@ -84,8 +84,6 @@ class TransactionController extends Controller
             $method = strtolower($request->payment_method);
             
             if ($method === 'qris') {
-                // Filter QRIS:
-                // Ambil transaksi yang payment_method = 'qris' TAPI KECUALIKAN transaksi yang itemnya mengandung '(ADMIN TUNAI)' / '(ADMIN CASH)'
                 $query->where(function($q) {
                     $q->where('payment_method', 'qris')
                     ->whereDoesntHave('details', function($qd) {
@@ -94,8 +92,6 @@ class TransactionController extends Controller
                     });
                 });
             } elseif ($method === 'cash' || $method === 'tunai') {
-                // Filter TUNAI:
-                // Ambil transaksi cash/tunai ATAU transaksi Tarik Tunai yang itemnya secara spesifik mengandung '(ADMIN TUNAI)' / '(ADMIN CASH)'
                 $query->where(function($q) {
                     $q->whereIn('payment_method', ['cash', 'tunai'])
                     ->orWhereHas('details', function($qd) {
@@ -178,11 +174,9 @@ class TransactionController extends Controller
     {
         $storeId = $this->getActiveStoreId();
 
-        // JIKA baru pertama kali masuk halaman (tidak ada query parameter 'has_filter' atau 'shift_id')
         if (!$request->has('has_filter') && !$request->has('shift_id')) {
             $activeShift = Shift::getActiveShift($storeId);
             if ($activeShift) {
-                // Set default ke ID Shift yang sedang AKTIF saat ini
                 $request->merge(['shift_id' => $activeShift->id]);
             }
         }
@@ -203,13 +197,11 @@ class TransactionController extends Controller
             ->latest()
             ->get();
 
-        // Ringkasan
         $summary = [
             'total_omset'  => $rawTransactions->sum('total_price'),
             'total_profit' => $rawTransactions->sum('total_profit'),
         ];
 
-        // Pagination
         $page = request()->get('page', 1);
         $perPage = 15;
         $transactions = new \Illuminate\Pagination\LengthAwarePaginator(
@@ -251,12 +243,10 @@ class TransactionController extends Controller
                 ], 400);
             }
 
-            // 1. PENGEMBALIAN STOK PRODUK LENGKAP (STOK CABANG & MASTER)
             foreach ($transaction->details as $detail) {
                 if ($detail->product_id) {
                     $product = \App\Models\Product::find($detail->product_id);
 
-                    // Kembalikan Stok Cabang (store_product_stocks)
                     $storeStock = \App\Models\StoreProductStock::where('store_id', $transaction->store_id)
                         ->where('product_id', $detail->product_id)
                         ->first();
@@ -272,14 +262,12 @@ class TransactionController extends Controller
                         ]);
                     }
 
-                    // Kembalikan Stok Master jika produk bernilai Fisik
                     if ($product && $product->type === 'physical') {
                         $product->increment('stock', $detail->qty);
                     }
                 }
             }
 
-            // 2. UPDATE STATUS TRANSAKSI MENJADI BATAL
             $transaction->update([
                 'status'        => 'cancelled',
                 'cancel_reason' => $request->cancel_reason,
@@ -305,7 +293,6 @@ class TransactionController extends Controller
 
     /**
      * Ekspor Laporan Transaksi ke File Excel (.xlsx Murni)
-     * Kompatibel penuh dengan Android, iOS, WPS Office, MS Excel & Google Sheets
      */
     public function exportExcel(Request $request)
     {
@@ -313,21 +300,27 @@ class TransactionController extends Controller
 
         $query = Transaction::forStore($storeId)
             ->completed()
-            ->with(['user', 'shift', 'details.product.category', 'details.servedBy']);
+            ->with(['user', 'shift.user', 'details.product.category', 'details.servedBy']);
 
         // Terapkan seluruh filter persis seperti di tampilan halaman
         $this->applyTransactionFilters($query, $request);
 
         $transactions = $query->latest()->get();
 
-        $totalOmset  = $transactions->sum('total_price');
-        $totalCost   = $transactions->sum('total_cost');
-        $totalProfit = $transactions->sum('total_profit');
+        // 1. CARI DATA SHIFT UNTUK RINGKASAN PEMBUKUAN
+        $shift = null;
+        if ($request->filled('shift_id') && $request->shift_id !== 'all') {
+            $shift = Shift::with(['user', 'expenses'])->find($request->shift_id);
+        } else {
+            // Jika tidak memfilter shift spesifik, ambil shift aktif atau shift terakhir
+            $shift = Shift::getActiveShift($storeId) ?? Shift::where('store_id', $storeId)->latest()->first();
+        }
 
         $fileName = 'Laporan_Transaksi_' . date('Ymd_His') . '.xlsx';
 
+        // 2. PASSING TRANSAKSI DAN OBJECT SHIFT KE TRANSACTIONHISTORYEXPORT
         return Excel::download(
-            new TransactionHistoryExport($transactions, $totalOmset, $totalCost, $totalProfit), 
+            new TransactionHistoryExport($transactions, $shift), 
             $fileName
         );
     }
