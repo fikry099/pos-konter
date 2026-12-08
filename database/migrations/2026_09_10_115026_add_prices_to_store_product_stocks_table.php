@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -16,12 +16,10 @@ return new class extends Migration
         });
 
         // 2. Salin data harga lama dari tabel 'products' ke 'store_product_stocks' agar data tidak kosong
-        DB::statement("
-            UPDATE store_product_stocks 
-            JOIN products ON store_product_stocks.product_id = products.id 
-            SET store_product_stocks.cost_price = products.cost_price,
-                store_product_stocks.selling_price = products.selling_price
-        ");
+        DB::table('store_product_stocks')->update([
+            'cost_price' => DB::raw('(SELECT cost_price FROM products WHERE products.id = store_product_stocks.product_id)'),
+            'selling_price' => DB::raw('(SELECT selling_price FROM products WHERE products.id = store_product_stocks.product_id)'),
+        ]);
     }
 
     public function down(): void

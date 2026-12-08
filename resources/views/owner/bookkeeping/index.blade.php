@@ -69,41 +69,39 @@
             <!-- TOTAL OMSET -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center justify-between">
                 <div class="space-y-1 truncate">
-                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Total Omset</span>
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Total Omzet</span>
                     <div class="text-base sm:text-lg font-black text-slate-800 font-mono truncate" title="Rp {{ number_format($financialSummary['total_omset'] ?? 0, 0, ',', '.') }}">
                         Rp {{ number_format($financialSummary['total_omset'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <span class="text-[10px] text-slate-400 block font-medium">Pendapatan Kotor</span>
+                    <span class="text-[10px] text-slate-400 block font-medium">Seluruh transaksi berhasil</span>
                 </div>
                 <div class="w-10 h-10 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center text-base shrink-0 border border-slate-200/60">
                     <i class="fa-solid fa-chart-line"></i>
                 </div>
             </div>
 
-            <!-- LABA KOTOR -->
+            <!-- TOTAL HPP -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center justify-between">
                 <div class="space-y-1 truncate">
-                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Laba Kotor (Gross)</span>
-                    <div class="text-base sm:text-lg font-black text-indigo-600 font-mono truncate" title="Rp {{ number_format($financialSummary['gross_profit'] ?? 0, 0, ',', '.') }}">
-                        Rp {{ number_format($financialSummary['gross_profit'] ?? 0, 0, ',', '.') }}
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Total HPP</span>
+                    <div class="text-base sm:text-lg font-black text-indigo-600 font-mono truncate" title="Rp {{ number_format($financialSummary['total_cost'] ?? 0, 0, ',', '.') }}">
+                        Rp {{ number_format($financialSummary['total_cost'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <span class="text-[10px] text-slate-400 block font-medium">Omset − HPP Barang</span>
+                    <span class="text-[10px] text-slate-400 block font-medium">HPP transaksi berhasil</span>
                 </div>
                 <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-base shrink-0 border border-indigo-100">
-                    <i class="fa-solid fa-coins"></i>
+                    <i class="fa-solid fa-boxes-stacked"></i>
                 </div>
             </div>
 
-            <!-- BEBAN & BONUS -->
+            <!-- BEBAN BONUS KARYAWAN -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex items-center justify-between">
                 <div class="space-y-1 truncate">
-                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Beban & Bonus</span>
-                    <div class="text-base sm:text-lg font-black text-rose-600 font-mono truncate" title="Rp {{ number_format(($financialSummary['total_expenses'] ?? 0) + ($financialSummary['total_bonus_allocation'] ?? 0), 0, ',', '.') }}">
-                        Rp {{ number_format(($financialSummary['total_expenses'] ?? 0) + ($financialSummary['total_bonus_allocation'] ?? 0), 0, ',', '.') }}
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Beban Bonus Karyawan</span>
+                    <div class="text-base sm:text-lg font-black text-rose-600 font-mono truncate" title="Rp {{ number_format($financialSummary['total_bonus_allocation'] ?? 0, 0, ',', '.') }}">
+                        Rp {{ number_format($financialSummary['total_bonus_allocation'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <div class="text-[10px] text-slate-500 font-medium truncate">
-                        Ops: Rp {{ number_format($financialSummary['total_expenses'] ?? 0, 0, ',', '.') }} | Bonus: Rp {{ number_format($financialSummary['total_bonus_allocation'] ?? 0, 0, ',', '.') }}
-                    </div>
+                    <span class="text-[10px] text-slate-400 block font-medium">Bonus dari transaksi berhasil</span>
                 </div>
                 <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-base shrink-0 border border-rose-100">
                     <i class="fa-solid fa-file-invoice-dollar"></i>
@@ -113,11 +111,11 @@
             <!-- LABA BERSIH OWNER -->
             <div class="bg-gradient-to-br from-indigo-600 to-indigo-800 p-4 rounded-2xl text-white shadow-md shadow-indigo-600/20 flex items-center justify-between">
                 <div class="space-y-1 truncate">
-                    <span class="text-[10px] font-extrabold text-indigo-200 uppercase tracking-wider block">Laba Bersih (Net)</span>
+                    <span class="text-[10px] font-extrabold text-indigo-200 uppercase tracking-wider block">Laba Bersih</span>
                     <div class="text-base sm:text-lg font-black font-mono truncate" title="Rp {{ number_format($financialSummary['net_profit'] ?? 0, 0, ',', '.') }}">
                         Rp {{ number_format($financialSummary['net_profit'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <span class="text-[10px] text-indigo-100 block font-medium">Bersih Diterima Owner</span>
+                    <span class="text-[10px] text-indigo-100 block font-medium">Profit transaksi dikurangi beban bonus karyawan</span>
                 </div>
                 <div class="w-10 h-10 rounded-2xl bg-white/20 text-white backdrop-blur-sm flex items-center justify-center text-base shrink-0 border border-white/30">
                     <i class="fa-solid fa-sack-dollar"></i>
@@ -130,12 +128,12 @@
             <div class="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200/90 shadow-sm flex items-center justify-between">
                 <div class="space-y-1">
                     <span class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-money-bill-wave text-emerald-600"></i> Total Uang Tunai (Laci Kasir)
+                        <i class="fa-solid fa-money-bill-wave text-emerald-600"></i> Penerimaan Tunai
                     </span>
                     <div class="text-base sm:text-xl font-black text-emerald-900 font-mono">
                         Rp {{ number_format($financialSummary['total_cash'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <span class="text-[10px] text-emerald-700/80 font-medium block">Fisik uang wajib ada di laci konter</span>
+                    <span class="text-[10px] text-emerald-700/80 font-medium block">Termasuk biaya admin tarik tunai yang dibayar tunai</span>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0 border border-emerald-200">
                     <i class="fa-solid fa-wallet"></i>
@@ -145,17 +143,67 @@
             <div class="bg-purple-50/60 p-4 rounded-2xl border border-purple-200/90 shadow-sm flex items-center justify-between">
                 <div class="space-y-1">
                     <span class="text-[10px] font-extrabold text-purple-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-qrcode text-purple-600"></i> Total Saldo QRIS / Transfer Bank
+                        <i class="fa-solid fa-qrcode text-purple-600"></i> Penerimaan Non-Tunai
                     </span>
                     <div class="text-base sm:text-xl font-black text-purple-900 font-mono">
                         Rp {{ number_format($financialSummary['total_qris'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <span class="text-[10px] text-purple-700/80 font-medium block">Uang masuk langsung ke Rekening / E-Wallet</span>
+                    <span class="text-[10px] text-purple-700/80 font-medium block">Termasuk dana tarik tunai masuk; bukan saldo akhir rekening</span>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shrink-0 border border-purple-200">
                     <i class="fa-solid fa-building-columns"></i>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- RINGKASAN PENJUALAN PER KATEGORI -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100">
+            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-layer-group text-indigo-600"></i>
+                <span>Ringkasan Penjualan per Kategori</span>
+            </h3>
+            <p class="text-[11px] text-slate-400 font-medium mt-0.5">
+                Laba kategori adalah profit transaksi sebelum beban bonus; laba bersih total sudah dikurangi bonus karyawan.
+            </p>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse min-w-[560px] text-xs">
+                <thead>
+                    <tr class="bg-slate-50/80 border-b border-slate-200/80 text-slate-400 text-[10px] uppercase font-extrabold">
+                        <th class="py-3 px-4">Kategori</th>
+                        <th class="py-3 px-4 text-center">Terjual</th>
+                        <th class="py-3 px-4 text-right">Omset</th>
+                        <th class="py-3 px-4 text-right">Laba Transaksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    @forelse($categorySummary as $category)
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-3 px-4">
+                                <span class="font-extrabold text-slate-800">{{ $category['category_name'] }}</span>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <span class="font-black text-slate-700">{{ number_format($category['quantity'], 0, ',', '.') }} unit</span>
+                            </td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-indigo-600">
+                                Rp {{ number_format($category['omset'], 0, ',', '.') }}
+                            </td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-600">
+                                Rp {{ number_format($category['profit'], 0, ',', '.') }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-8 px-4 text-center text-xs text-slate-400">
+                                Belum ada kategori produk.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
 

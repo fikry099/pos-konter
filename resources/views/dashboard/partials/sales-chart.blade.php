@@ -9,7 +9,7 @@
                 </span>
                 <div>
                     <h3 class="font-extrabold text-slate-800 text-sm">Performa Harian</h3>
-                    <p class="text-[11px] text-slate-400 font-medium">Omset & Profit 7 Hari Terakhir</p>
+                    <p class="text-[11px] text-slate-400 font-medium">Omset & Laba Bersih 7 Hari Terakhir</p>
                 </div>
             </div>
             <div class="flex items-center space-x-3 text-[11px] font-bold">
@@ -19,7 +19,7 @@
                 </div>
                 <div class="flex items-center space-x-1">
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                    <span class="text-slate-600">Profit</span>
+                    <span class="text-slate-600">Laba Bersih</span>
                 </div>
             </div>
         </div>
@@ -48,7 +48,7 @@
                 </div>
                 <div class="flex items-center space-x-1">
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                    <span class="text-slate-600">Profit</span>
+                    <span class="text-slate-600">Laba Bersih</span>
                 </div>
             </div>
         </div>
@@ -120,7 +120,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         barPercentage: 0.65,
                     },
                     {
-                        label: 'Profit (Rp)',
+                        label: 'Laba Bersih (Rp)',
                         data: dailyData.map(item => item.profit),
                         backgroundColor: 'rgba(16, 185, 129, 0.85)',
                         borderColor: '#10b981',
@@ -152,7 +152,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         barPercentage: 0.65,
                     },
                     {
-                        label: 'Total Profit (Rp)',
+                        label: 'Total Laba Bersih (Rp)',
                         data: monthlyData.map(item => item.profit),
                         backgroundColor: 'rgba(16, 185, 129, 0.85)',
                         borderColor: '#10b981',

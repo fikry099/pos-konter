@@ -22,31 +22,27 @@
     </thead>
     <tbody>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total Omset (Pendapatan Kotor)</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total Omzet (Seluruh Transaksi Berhasil)</td>
             <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">Rp {{ number_format($summary['total_omset'], 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">Laba Kotor (Gross Profit)</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold; color: #4f46e5;">Rp {{ number_format($summary['gross_profit'], 0, ',', '.') }}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total HPP (Transaksi Berhasil)</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right;">Rp {{ number_format($summary['total_cost'], 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total Beban Operasional</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; color: #e11d48;">Rp {{ number_format($summary['total_expenses'], 0, ',', '.') }}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">Laba Bersih (Profit Transaksi dikurangi Beban Bonus Karyawan)</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold; color: #4f46e5;">Rp {{ number_format($summary['net_profit'], 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total Alokasi Bonus Karyawan</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">Beban Bonus Karyawan (Transaksi Berhasil)</td>
             <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; color: #e11d48;">Rp {{ number_format($summary['total_bonus_allocation'], 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold; background-color: #e0e7ff;">Laba Bersih Owner (Net Profit)</td>
-            <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; font-weight: bold; background-color: #e0e7ff; color: #3730a3;">Rp {{ number_format($summary['net_profit'], 0, ',', '.') }}</td>
-        </tr>
-        <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total Uang Tunai (Laci Kasir)</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">Penerimaan Tunai (Termasuk Biaya Admin Tunai)</td>
             <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; color: #047857;">Rp {{ number_format($summary['total_cash'] ?? 0, 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">Total Saldo QRIS / Transfer Bank</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">Penerimaan Non-Tunai (Termasuk Dana Tarik Tunai Masuk)</td>
             <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; color: #6b21a8;">Rp {{ number_format($summary['total_qris'] ?? 0, 0, ',', '.') }}</td>
         </tr>
     </tbody>
@@ -54,7 +50,40 @@
 
 <br><br>
 
-<!-- SECTION 2: REKAPITULASI BONUS KARYAWAN -->
+<!-- SECTION 2: RINGKASAN PENJUALAN PER KATEGORI -->
+<table>
+    <tr>
+        <td colspan="4" style="font-size: 12pt; font-weight: bold; background-color: #f8fafc; border: 1px solid #cbd5e1; padding: 6px;">
+            RINGKASAN PENJUALAN PER KATEGORI
+        </td>
+    </tr>
+    <thead>
+        <tr>
+            <th style="font-weight: bold; background-color: #4f46e5; color: #ffffff; border: 1px solid #cbd5e1;">Kategori</th>
+            <th style="font-weight: bold; background-color: #4f46e5; color: #ffffff; border: 1px solid #cbd5e1; text-align: center;">Terjual</th>
+            <th style="font-weight: bold; background-color: #4f46e5; color: #ffffff; border: 1px solid #cbd5e1; text-align: right;">Omset (Rp)</th>
+            <th style="font-weight: bold; background-color: #4f46e5; color: #ffffff; border: 1px solid #cbd5e1; text-align: right;">Laba Transaksi (sebelum bonus)</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($categorySummary as $category)
+        <tr>
+            <td style="border: 1px solid #cbd5e1; font-weight: bold;">{{ $category['category_name'] }}</td>
+            <td style="border: 1px solid #cbd5e1; text-align: center;">{{ number_format($category['quantity'], 0, ',', '.') }} unit</td>
+            <td style="border: 1px solid #cbd5e1; text-align: right;">Rp {{ number_format($category['omset'], 0, ',', '.') }}</td>
+            <td style="border: 1px solid #cbd5e1; text-align: right;">Rp {{ number_format($category['profit'], 0, ',', '.') }}</td>
+        </tr>
+        @empty
+        <tr>
+            <td colspan="4" style="border: 1px solid #cbd5e1; text-align: center;">Belum ada kategori produk.</td>
+        </tr>
+        @endforelse
+    </tbody>
+</table>
+
+<br><br>
+
+<!-- SECTION 3: REKAPITULASI BONUS KARYAWAN -->
 <table>
     <tr>
         <td colspan="8" style="font-size: 12pt; font-weight: bold; background-color: #f8fafc; border: 1px solid #cbd5e1; padding: 6px;">

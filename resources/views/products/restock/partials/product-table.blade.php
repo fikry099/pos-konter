@@ -50,7 +50,7 @@
 
                         <!-- HARGA JUAL -->
                         <td class="py-3.5 px-4 text-right font-mono font-bold text-slate-800">
-                            Rp {{ number_format($product->selling_price ?? 0, 0, ',', '.') }}
+                            Rp {{ number_format($stockItem->selling_price ?? $product->selling_price ?? 0, 0, ',', '.') }}
                         </td>
 
                         <!-- STOK SAAT INI (CABANG) -->

@@ -15,7 +15,13 @@ class ExpenseController extends Controller
      */
     private function getActiveStoreId()
     {
-        return auth()->user()->store_id ?? session('selected_store_id') ?? 1;
+        if (session()->has('selected_store_id')) {
+            $selectedStoreId = (int) session('selected_store_id');
+
+            return $selectedStoreId > 0 ? $selectedStoreId : null;
+        }
+
+        return auth()->user()->store_id ?? 1;
     }
 
     /**
@@ -41,7 +47,7 @@ class ExpenseController extends Controller
             $query->whereDate('created_at', $request->date);
         }
 
-        $expenses  = $query->latest()->paginate(15);
+        $expenses = $query->latest()->paginate(15);
         $allShifts = Shift::where('store_id', $storeId)->with('user')->latest()->take(30)->get();
 
         // Hitung total pengeluaran khusus pada shift yang sedang berjalan (mengurangi kas fisik laci shift)
@@ -69,7 +75,7 @@ class ExpenseController extends Controller
 
         $expenses = $query->latest()->get();
 
-        $filename = 'LAPORAN_PENGELUARAN_KAS_' . date('Ymd_His') . '.xlsx';
+        $filename = 'LAPORAN_PENGELUARAN_KAS_'.date('Ymd_His').'.xlsx';
 
         return Excel::download(
             new ExpensesExport(
@@ -89,7 +95,7 @@ class ExpenseController extends Controller
         $storeId = $this->getActiveStoreId();
 
         $month = str_pad($request->input('month', date('m')), 2, '0', STR_PAD_LEFT);
-        $year  = $request->input('year', date('Y'));
+        $year = $request->input('year', date('Y'));
 
         $query = Expense::forStore($storeId)
             ->whereYear('created_at', $year)
@@ -117,23 +123,23 @@ class ExpenseController extends Controller
         // Ambil shift aktif spesifik cabang
         $activeShift = Shift::getActiveShift($storeId);
 
-        if (!$activeShift) {
+        if (! $activeShift) {
             return redirect()->route('shifts.index')->with('error', 'Akses ditolak! Anda harus membuka shift terlebih dahulu sebelum mencatat pengeluaran.');
         }
 
         $request->validate([
-            'category'    => 'required|in:operational,restock,owner_withdrawal',
+            'category' => 'required|in:operational,restock,owner_withdrawal',
             'description' => 'required|string|max:255',
-            'amount'      => 'required|numeric|min:1',
+            'amount' => 'required|numeric|min:1',
         ]);
 
         Expense::create([
-            'store_id'    => $storeId,
-            'shift_id'    => $activeShift->id,
-            'user_id'     => auth()->id(),
-            'category'    => $request->category,
+            'store_id' => $storeId,
+            'shift_id' => $activeShift->id,
+            'user_id' => auth()->id(),
+            'category' => $request->category,
             'description' => $request->description,
-            'amount'      => $request->amount,
+            'amount' => $request->amount,
         ]);
 
         return redirect()->route('expenses.index')->with('success', 'Pengeluaran kas toko berhasil dicatat!');
@@ -160,18 +166,18 @@ class ExpenseController extends Controller
         $storeId = $this->getActiveStoreId();
 
         $request->validate([
-            'category'    => 'required|in:operational,restock,owner_withdrawal',
+            'category' => 'required|in:operational,restock,owner_withdrawal',
             'description' => 'required|string|max:255',
-            'amount'      => 'required|numeric|min:1',
+            'amount' => 'required|numeric|min:1',
         ]);
 
         Expense::create([
-            'store_id'    => $storeId,
-            'shift_id'    => null,
-            'user_id'     => auth()->id(),
-            'category'    => $request->category,
+            'store_id' => $storeId,
+            'shift_id' => null,
+            'user_id' => auth()->id(),
+            'category' => $request->category,
             'description' => $request->description,
-            'amount'      => $request->amount,
+            'amount' => $request->amount,
         ]);
 
         return redirect()->route('owner.expenses.index')->with('success', 'Catatan pengeluaran berhasil disimpan!');

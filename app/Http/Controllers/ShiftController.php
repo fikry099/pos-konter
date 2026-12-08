@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attendance;
 use App\Models\Shift;
 use App\Models\User;
-use App\Models\Transaction;
-use App\Models\Expense;
-use App\Models\Attendance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,11 +13,13 @@ class ShiftController extends Controller
 {
     private function getActiveStoreId()
     {
-        $user = Auth::user();
-        if ($user && $user->store_id) {
-            return $user->store_id;
+        if (session()->has('selected_store_id')) {
+            $selectedStoreId = (int) session('selected_store_id');
+
+            return $selectedStoreId > 0 ? $selectedStoreId : null;
         }
-        return session('selected_store_id') ?? 1;
+
+        return Auth::user()->store_id ?? 1;
     }
 
     public function index()
@@ -40,10 +40,12 @@ class ShiftController extends Controller
 
         // Ambil SELURUH Karyawan dan tandai apakah sudah absen hari ini
         $users = User::where('role', 'karyawan')
+            ->where('is_active', true)
             ->orderBy('name', 'asc')
             ->get()
             ->map(function ($user) use ($alreadyClockedInTodayUserIds) {
                 $user->has_clocked_in_today = in_array($user->id, $alreadyClockedInTodayUserIds);
+
                 return $user;
             });
 
@@ -65,16 +67,16 @@ class ShiftController extends Controller
         $existingActive = Shift::getActiveShift($storeId);
 
         // SYARAT VALIDASI BERDASARKAN APAKAH SUDAH ADA SHIFT AKTIF
-        if (!$existingActive) {
+        if (! $existingActive) {
             $request->validate([
-                'user_id'      => 'required|exists:users,id',
+                'user_id' => 'required|exists:users,id',
                 'cash_initial' => 'required|numeric|min:0',
-                'photo'        => 'required',
+                'photo' => 'required',
             ]);
         } else {
             $request->validate([
                 'user_id' => 'required|exists:users,id',
-                'photo'   => 'required',
+                'photo' => 'required',
             ]);
         }
 
@@ -90,6 +92,7 @@ class ShiftController extends Controller
         if ($hasClockedInToday) {
             $user = User::find($request->user_id);
             $userName = $user ? $user->name : 'Karyawan';
+
             return redirect()->back()->with('error', "Gagal! {$userName} sudah melakukan absensi shift hari ini di salah satu cabang.");
         }
 
@@ -101,48 +104,49 @@ class ShiftController extends Controller
         if ($hour >= 0 && $hour < 5) {
             // Kasus Jam 00:00 - 04:59 (Dini hari / Melewati batas shift sore)
             $shiftType = 'sore';
-            $isOnTime  = false; // Dini hari pasti terlambat dari shift sore sebelumnya
+            $isOnTime = false; // Dini hari pasti terlambat dari shift sore sebelumnya
         } elseif ($hour >= 5 && $hour < 15) {
             // Shift Pagi (05:00 - 14:59) -> Tepat waktu jika <= 07:05:00
             $shiftType = 'pagi';
-            $isOnTime  = ($currentTime >= '05:00:00' && $currentTime <= '07:05:00');
+            $isOnTime = ($currentTime >= '05:00:00' && $currentTime <= '07:05:00');
         } else {
             // Shift Sore (15:00 - 23:59) -> Tepat waktu jika <= 15:05:00
             $shiftType = 'sore';
-            $isOnTime  = ($currentTime <= '15:05:00');
+            $isOnTime = ($currentTime <= '15:05:00');
         }
 
         DB::beginTransaction();
         try {
-            if (!$existingActive) {
+            if (! $existingActive) {
                 // KONDISI A: BUKA SHIFT BARU (ORANG PERTAMA)
                 $shift = Shift::create([
-                    'store_id'     => $storeId,
-                    'user_id'      => $request->user_id,
-                    'user_ids'     => [(int) $request->user_id],
+                    'store_id' => $storeId,
+                    'user_id' => $request->user_id,
+                    'user_ids' => [(int) $request->user_id],
                     'cash_initial' => $request->cash_initial,
-                    'photo'        => $request->photo,
-                    'start_time'   => $now,
-                    'status'       => 'open',
+                    'photo' => $request->photo,
+                    'start_time' => $now,
+                    'status' => 'open',
                 ]);
 
                 // Catat Absensi Pembuka Shift
                 Attendance::create([
-                    'store_id'   => $storeId,
-                    'shift_id'   => $shift->id,
-                    'user_id'    => $request->user_id,
-                    'date'       => $currentDate,
+                    'store_id' => $storeId,
+                    'shift_id' => $shift->id,
+                    'user_id' => $request->user_id,
+                    'date' => $currentDate,
                     'shift_type' => $shiftType,
-                    'check_in'   => $currentTime,
+                    'check_in' => $currentTime,
                     'is_on_time' => $isOnTime,
                 ]);
 
                 DB::commit();
+
                 return redirect()->route('pos.index')->with('success', 'Shift berhasil dibuka dan absensi kasir pertama dicatat!');
             } else {
                 // KONDISI B: KARYAWAN MENYUSUL (JOIN SHIFT)
                 $currentUserIds = $existingActive->user_ids ?? [];
-                if (!in_array($request->user_id, $currentUserIds)) {
+                if (! in_array($request->user_id, $currentUserIds)) {
                     $currentUserIds[] = (int) $request->user_id;
                 }
 
@@ -152,21 +156,23 @@ class ShiftController extends Controller
 
                 // Catat Absensi Karyawan Susulan
                 Attendance::create([
-                    'store_id'   => $storeId,
-                    'shift_id'   => $existingActive->id,
-                    'user_id'    => $request->user_id,
-                    'date'       => $currentDate,
+                    'store_id' => $storeId,
+                    'shift_id' => $existingActive->id,
+                    'user_id' => $request->user_id,
+                    'date' => $currentDate,
                     'shift_type' => $shiftType,
-                    'check_in'   => $currentTime,
+                    'check_in' => $currentTime,
                     'is_on_time' => $isOnTime,
                 ]);
 
                 DB::commit();
+
                 return redirect()->back()->with('success', 'Absensi karyawan susulan berhasil dicatat ke shift aktif!');
             }
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Gagal memproses shift/absensi: ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Gagal memproses shift/absensi: '.$e->getMessage());
         }
     }
 
@@ -181,14 +187,14 @@ class ShiftController extends Controller
         // PERBAIKAN: Menggunakan method calculateExpectedCash() dari model Shift
         // Method ini secara akurat hanya menghitung transaksi TUNAI yang berstatus 'completed' (bukan cancelled)
         $expectedCash = $shift->calculateExpectedCash();
-        $difference   = $request->cash_actual - $expectedCash;
+        $difference = $request->cash_actual - $expectedCash;
 
         $shift->update([
-            'end_time'      => now(),
-            'cash_actual'   => $request->cash_actual,
+            'end_time' => now(),
+            'cash_actual' => $request->cash_actual,
             'cash_expected' => $expectedCash,
-            'difference'    => $difference,
-            'status'        => 'closed',
+            'difference' => $difference,
+            'status' => 'closed',
         ]);
 
         return redirect()->route('shifts.index')->with('success', 'Shift berhasil ditutup dan ringkasan pembukuan telah disimpan!');

@@ -2,19 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\ProductStockExport;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Restock;
 use App\Models\StoreProductStock;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Exports\ProductStockExport;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProductController extends Controller
 {
     private function getActiveStoreId()
     {
-        return session('selected_store_id') ?? auth()->user()->store_id ?? 1;
+        if (session()->has('selected_store_id')) {
+            $selectedStoreId = (int) session('selected_store_id');
+
+            return $selectedStoreId > 0 ? $selectedStoreId : null;
+        }
+
+        return auth()->user()->store_id ?? 1;
     }
 
     /**
@@ -28,11 +36,11 @@ class ProductController extends Controller
         $query = Product::select('id', 'category_id', 'name', 'code', 'type', 'cost_price', 'selling_price', 'is_active')
             ->where(function ($q) use ($storeId) {
                 $q->where('type', 'digital')
-                ->orWhereIn('id', function ($sub) use ($storeId) {
-                    $sub->select('product_id')
-                        ->from('store_product_stocks')
-                        ->where('store_id', $storeId);
-                });
+                    ->orWhereIn('id', function ($sub) use ($storeId) {
+                        $sub->select('product_id')
+                            ->from('store_product_stocks')
+                            ->where('store_id', $storeId);
+                    });
             })
             ->with([
                 'category:id,name,slug,parent_id',
@@ -40,8 +48,8 @@ class ProductController extends Controller
                 'category.parent.parent:id,name,slug,parent_id',
                 'stocks' => function ($q) use ($storeId) {
                     $q->select('id', 'store_id', 'product_id', 'stock', 'min_stock', 'cost_price', 'selling_price')
-                    ->where('store_id', '=', $storeId);
-                }
+                        ->where('store_id', '=', $storeId);
+                },
             ]);
 
         // Filter Utama Kategori (Perbaikan Multi-Level Parent)
@@ -49,15 +57,15 @@ class ProductController extends Controller
             $catKey = strtolower($request->category);
             $query->whereHas('category', function ($q) use ($catKey) {
                 $q->where('slug', 'like', "%{$catKey}%")
-                  ->orWhere('name', 'like', "%{$catKey}%")
-                  ->orWhereHas('parent', function ($qp) use ($catKey) {
-                      $qp->where('slug', 'like', "%{$catKey}%")
-                        ->orWhere('name', 'like', "%{$catKey}%")
-                        ->orWhereHas('parent', function ($qpp) use ($catKey) {
-                            $qpp->where('slug', 'like', "%{$catKey}%")
-                                ->orWhere('name', 'like', "%{$catKey}%");
-                        });
-                  });
+                    ->orWhere('name', 'like', "%{$catKey}%")
+                    ->orWhereHas('parent', function ($qp) use ($catKey) {
+                        $qp->where('slug', 'like', "%{$catKey}%")
+                            ->orWhere('name', 'like', "%{$catKey}%")
+                            ->orWhereHas('parent', function ($qpp) use ($catKey) {
+                                $qpp->where('slug', 'like', "%{$catKey}%")
+                                    ->orWhere('name', 'like', "%{$catKey}%");
+                            });
+                    });
             });
         }
 
@@ -66,19 +74,19 @@ class ProductController extends Controller
             $subKey = strtolower($request->sub_filter);
             $query->where(function ($q) use ($subKey) {
                 $q->where('name', 'like', "%{$subKey}%")
-                  ->orWhereHas('category', function ($qc) use ($subKey) {
-                      $qc->where('slug', 'like', "%{$subKey}%")
-                        ->orWhere('name', 'like', "%{$subKey}%");
-                  });
+                    ->orWhereHas('category', function ($qc) use ($subKey) {
+                        $qc->where('slug', 'like', "%{$subKey}%")
+                            ->orWhere('name', 'like', "%{$subKey}%");
+                    });
             });
         }
 
         // Filter Pencarian Text
         if ($request->filled('search')) {
             $search = strtolower(trim($request->search));
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('products.name', 'like', "%{$search}%")
-                  ->orWhere('products.code', 'like', "%{$search}%");
+                    ->orWhere('products.code', 'like', "%{$search}%");
             });
         }
 
@@ -87,9 +95,14 @@ class ProductController extends Controller
         $products->getCollection()->transform(function ($product) {
             $storeStock = $product->stocks->first();
             if ($storeStock) {
-                if ($storeStock->selling_price !== null) $product->selling_price = $storeStock->selling_price;
-                if ($storeStock->cost_price !== null) $product->cost_price = $storeStock->cost_price;
+                if ($storeStock->selling_price !== null) {
+                    $product->selling_price = $storeStock->selling_price;
+                }
+                if ($storeStock->cost_price !== null) {
+                    $product->cost_price = $storeStock->cost_price;
+                }
             }
+
             return $product;
         });
 
@@ -102,7 +115,7 @@ class ProductController extends Controller
             ->select('id', 'name', 'slug', 'parent_id')
             ->with([
                 'children:id,name,slug,parent_id',
-                'children.children:id,name,slug,parent_id'
+                'children.children:id,name,slug,parent_id',
             ])
             ->orderBy('name', 'asc')
             ->get();
@@ -113,37 +126,45 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'category_id'   => 'required|exists:categories,id',
-            'name'          => 'required|string|max:255',
-            'code'          => 'nullable|string|max:50|unique:products,code',
-            'type'          => 'required|in:physical,digital',
-            'cost_price'    => 'required|numeric|min:0',
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:255',
+            'code' => 'nullable|string|max:50|unique:products,code',
+            'type' => 'required|in:physical,digital',
+            'cost_price' => 'required|numeric|min:0',
             'selling_price' => 'required|numeric|min:0',
-            'stock'         => 'required_if:type,physical|nullable|numeric|min:0',
-            'min_stock'     => 'required_if:type,physical|nullable|numeric|min:0',
-        ]);
-
-        $product = Product::create([
-            'category_id'   => $request->category_id,
-            'name'          => $request->name,
-            'code'          => $request->code ?? 'PRD-' . strtoupper(Str::random(6)),
-            'type'          => $request->type,
-            'cost_price'    => $request->cost_price,
-            'selling_price' => $request->selling_price,
-            'stock'         => 0,
-            'min_stock'     => 0,
-            'is_active'     => $request->has('is_active'),
+            'stock' => 'required_if:type,physical|nullable|numeric|min:0',
+            'min_stock' => 'required_if:type,physical|nullable|numeric|min:0',
         ]);
 
         $storeId = $this->getActiveStoreId();
-        StoreProductStock::create([
-            'store_id'      => $storeId,
-            'product_id'    => $product->id,
-            'stock'         => $request->type === 'physical' ? ($request->stock ?? 0) : 0,
-            'min_stock'     => $request->type === 'physical' ? ($request->min_stock ?? 5) : 0,
-            'cost_price'    => $request->cost_price,
-            'selling_price' => $request->selling_price,
-        ]);
+        if ($storeId === null) {
+            return back()->withInput()->withErrors([
+                'store_id' => 'Pilih satu cabang terlebih dahulu sebelum menambahkan produk.',
+            ]);
+        }
+
+        DB::transaction(function () use ($request, $storeId): void {
+            $product = Product::create([
+                'category_id' => $request->category_id,
+                'name' => $request->name,
+                'code' => $request->code ?? 'PRD-'.strtoupper(Str::random(6)),
+                'type' => $request->type,
+                'cost_price' => $request->cost_price,
+                'selling_price' => $request->selling_price,
+                'stock' => 0,
+                'min_stock' => 0,
+                'is_active' => $request->has('is_active'),
+            ]);
+
+            StoreProductStock::create([
+                'store_id' => $storeId,
+                'product_id' => $product->id,
+                'stock' => $request->type === 'physical' ? ($request->stock ?? 0) : 0,
+                'min_stock' => $request->type === 'physical' ? ($request->min_stock ?? 5) : 0,
+                'cost_price' => $request->cost_price,
+                'selling_price' => $request->selling_price,
+            ]);
+        });
 
         return redirect()->route('products.index')->with('success', 'Produk berhasil ditambahkan!');
     }
@@ -155,22 +176,26 @@ class ProductController extends Controller
             ->select('id', 'name', 'slug', 'parent_id')
             ->with([
                 'children:id,name,slug,parent_id',
-                'children.children:id,name,slug,parent_id'
+                'children.children:id,name,slug,parent_id',
             ])
             ->orderBy('name', 'asc')
             ->get();
-        
-        $storeId    = $this->getActiveStoreId();
+
+        $storeId = $this->getActiveStoreId();
         $storeStock = StoreProductStock::where('store_id', $storeId)
             ->where('product_id', $product->id)
             ->first();
 
         $product->current_store_stock = $storeStock ? $storeStock->stock : 0;
-        $product->current_min_stock   = $storeStock ? $storeStock->min_stock : 5;
-        
+        $product->current_min_stock = $storeStock ? $storeStock->min_stock : 5;
+
         if ($storeStock) {
-            if ($storeStock->selling_price !== null) $product->selling_price = $storeStock->selling_price;
-            if ($storeStock->cost_price !== null) $product->cost_price = $storeStock->cost_price;
+            if ($storeStock->selling_price !== null) {
+                $product->selling_price = $storeStock->selling_price;
+            }
+            if ($storeStock->cost_price !== null) {
+                $product->cost_price = $storeStock->cost_price;
+            }
         }
 
         return view('products.edit', compact('product', 'categories'));
@@ -180,34 +205,34 @@ class ProductController extends Controller
     {
         $product = Product::findOrFail($id);
         $request->validate([
-            'category_id'   => 'required|exists:categories,id',
-            'name'          => 'required|string|max:255',
-            'code'          => 'nullable|string|max:50|unique:products,code,' . $id,
-            'type'          => 'required|in:physical,digital',
-            'cost_price'    => 'required|numeric|min:0',
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:255',
+            'code' => 'nullable|string|max:50|unique:products,code,'.$id,
+            'type' => 'required|in:physical,digital',
+            'cost_price' => 'required|numeric|min:0',
             'selling_price' => 'required|numeric|min:0',
-            'stock'         => 'required_if:type,physical|nullable|numeric|min:0',
-            'min_stock'     => 'required_if:type,physical|nullable|numeric|min:0',
+            'stock' => 'required_if:type,physical|nullable|numeric|min:0',
+            'min_stock' => 'required_if:type,physical|nullable|numeric|min:0',
         ]);
 
         $product->update([
             'category_id' => $request->category_id,
-            'name'        => $request->name,
-            'code'        => $request->code,
-            'type'        => $request->type,
-            'is_active'   => $request->has('is_active'),
+            'name' => $request->name,
+            'code' => $request->code,
+            'type' => $request->type,
+            'is_active' => $request->has('is_active'),
         ]);
 
         $storeId = $this->getActiveStoreId();
         StoreProductStock::updateOrCreate(
             [
-                'store_id'   => $storeId,
+                'store_id' => $storeId,
                 'product_id' => $product->id,
             ],
             [
-                'stock'         => $request->type === 'physical' ? ($request->stock ?? 0) : 0,
-                'min_stock'     => $request->type === 'physical' ? ($request->min_stock ?? 5) : 0,
-                'cost_price'    => $request->cost_price,
+                'stock' => $request->type === 'physical' ? ($request->stock ?? 0) : 0,
+                'min_stock' => $request->type === 'physical' ? ($request->min_stock ?? 5) : 0,
+                'cost_price' => $request->cost_price,
                 'selling_price' => $request->selling_price,
             ]
         );
@@ -233,11 +258,11 @@ class ProductController extends Controller
         $perPage = $request->input('per_page', 25);
 
         $query = StoreProductStock::with([
-                'product' => function ($qp) {
-                    $qp->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'cost_price')
+            'product' => function ($qp) {
+                $qp->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'cost_price')
                     ->with('category.parent.parent');
-                }
-            ])
+            },
+        ])
             ->where('store_id', $storeId)
             ->whereHas('product', function ($query) {
                 $query->where('type', 'physical')->where('is_active', true);
@@ -249,14 +274,14 @@ class ProductController extends Controller
             $search = trim($request->search);
             $query->whereHas('product', function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
         // Hitung total dari seluruh database (bukan per halaman)
         $totalItemTypes = (clone $query)->count();
         $totalPcsOrder = (clone $query)->selectRaw('SUM(min_stock - stock) as total_pcs')->value('total_pcs') ?? 0;
-        
+
         // Hasil paginasi untuk tabel
         $lowStockProducts = $query->paginate($perPage)->withQueryString();
 
@@ -267,6 +292,7 @@ class ProductController extends Controller
 
         return view('products.reorder', compact('lowStockProducts', 'categories', 'totalItemTypes', 'totalPcsOrder'));
     }
+
     /**
      * Menampilkan Halaman Restok dengan Server-Side Pagination
      */
@@ -276,11 +302,11 @@ class ProductController extends Controller
         $perPage = $request->input('per_page', 25);
 
         $query = StoreProductStock::with([
-                'product' => function ($q) {
-                    $q->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'is_active')
+            'product' => function ($q) {
+                $q->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'is_active')
                     ->with('category:id,name,parent_id');
-                }
-            ])
+            },
+        ])
             ->where('store_id', $storeId)
             ->whereHas('product', function ($q) {
                 $q->where('type', 'physical')->where('is_active', true);
@@ -291,7 +317,7 @@ class ProductController extends Controller
             $search = trim($request->search);
             $query->whereHas('product', function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
@@ -300,15 +326,35 @@ class ProductController extends Controller
             $catKey = strtolower($request->category);
             $query->whereHas('product.category', function ($q) use ($catKey) {
                 $q->where('slug', 'like', "%{$catKey}%")
-                ->orWhere('name', 'like', "%{$catKey}%")
-                ->orWhereHas('parent', function ($qp) use ($catKey) {
-                    $qp->where('slug', 'like', "%{$catKey}%")
-                        ->orWhere('name', 'like', "%{$catKey}%")
-                        ->orWhereHas('parent', function ($qpp) use ($catKey) {
-                            $qpp->where('slug', 'like', "%{$catKey}%")
-                                ->orWhere('name', 'like', "%{$catKey}%");
-                        });
-                });
+                    ->orWhere('name', 'like', "%{$catKey}%")
+                    ->orWhereHas('parent', function ($qp) use ($catKey) {
+                        $qp->where('slug', 'like', "%{$catKey}%")
+                            ->orWhere('name', 'like', "%{$catKey}%")
+                            ->orWhereHas('parent', function ($qpp) use ($catKey) {
+                                $qpp->where('slug', 'like', "%{$catKey}%")
+                                    ->orWhere('name', 'like', "%{$catKey}%");
+                            });
+                    });
+            });
+        }
+
+        // 3. Filter Operator / Sub-Kategori
+        if ($request->filled('sub_filter')) {
+            $subKey = strtolower(trim($request->input('sub_filter')));
+            $query->whereHas('product', function ($productQuery) use ($subKey) {
+                $productQuery->where('name', 'like', "%{$subKey}%")
+                    ->orWhereHas('category', function ($categoryQuery) use ($subKey) {
+                        $categoryQuery->where('slug', 'like', "%{$subKey}%")
+                            ->orWhere('name', 'like', "%{$subKey}%")
+                            ->orWhereHas('parent', function ($parentQuery) use ($subKey) {
+                                $parentQuery->where('slug', 'like', "%{$subKey}%")
+                                    ->orWhere('name', 'like', "%{$subKey}%")
+                                    ->orWhereHas('parent', function ($grandParentQuery) use ($subKey) {
+                                        $grandParentQuery->where('slug', 'like', "%{$subKey}%")
+                                            ->orWhere('name', 'like', "%{$subKey}%");
+                                    });
+                            });
+                    });
             });
         }
 
@@ -330,18 +376,18 @@ class ProductController extends Controller
 
         $request->validate([
             'product_id' => 'required|exists:products,id',
-            'qty_add'    => 'required|numeric|min:1',
-            'notes'      => 'nullable|string|max:255',
+            'qty_add' => 'required|numeric|min:1',
+            'notes' => 'nullable|string|max:255',
         ]);
 
         $storeId = $this->getActiveStoreId();
         $storeStock = StoreProductStock::firstOrCreate(
             [
-                'store_id'   => $storeId,
+                'store_id' => $storeId,
                 'product_id' => $request->product_id,
             ],
             [
-                'stock'     => 0,
+                'stock' => 0,
                 'min_stock' => 5,
             ]
         );
@@ -353,27 +399,27 @@ class ProductController extends Controller
         $costPrice = $product ? (float) $product->cost_price : 0;
         $totalCost = $costPrice * (int) $qtyAdd;
 
-        \App\Models\Restock::create([
-            'store_id'   => $storeId,
+        Restock::create([
+            'store_id' => $storeId,
             'product_id' => $request->product_id,
-            'user_id'    => auth()->id(),
-            'qty_add'    => (int) $qtyAdd,
+            'user_id' => auth()->id(),
+            'qty_add' => (int) $qtyAdd,
             'cost_price' => $costPrice,
             'total_cost' => $totalCost,
-            'notes'      => $request->notes,
+            'notes' => $request->notes,
         ]);
 
         $message = "Berhasil menambahkan {$qtyAdd} pcs stok untuk {$product->name}. Stok cabang sekarang: {$storeStock->stock} pcs.";
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
-                'success'   => true,
-                'message'   => $message,
+                'success' => true,
+                'message' => $message,
                 'new_stock' => $storeStock->stock,
-                'product'   => [
-                    'id'   => $product->id,
+                'product' => [
+                    'id' => $product->id,
                     'name' => $product->name,
-                ]
+                ],
             ]);
         }
 
@@ -384,11 +430,11 @@ class ProductController extends Controller
     {
         $storeId = $this->getActiveStoreId();
         $query = StoreProductStock::with([
-                'product' => function ($q) {
-                    $q->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'is_active')
-                       ->with('category.parent');
-                }
-            ])
+            'product' => function ($q) {
+                $q->select('id', 'category_id', 'name', 'code', 'type', 'selling_price', 'is_active')
+                    ->with('category.parent');
+            },
+        ])
             ->where('store_id', $storeId)
             ->whereHas('product', function ($q) {
                 $q->where('type', 'physical')->where('is_active', true);
@@ -398,7 +444,7 @@ class ProductController extends Controller
             $search = trim($request->search);
             $query->whereHas('product', function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('code', 'like', "%{$search}%");
+                    ->orWhere('code', 'like', "%{$search}%");
             });
         }
 
@@ -412,10 +458,11 @@ class ProductController extends Controller
                     $prod->selling_price = $stock->selling_price;
                 }
             }
+
             return $prod;
         })->filter();
 
-        $fileName = 'Laporan_Stok_' . ucfirst($request->category ?? 'Semua') . '_' . date('Ymd_His') . '.xlsx';
+        $fileName = 'Laporan_Stok_'.ucfirst($request->category ?? 'Semua').'_'.date('Ymd_His').'.xlsx';
 
         return Excel::download(new ProductStockExport($products), $fileName);
     }

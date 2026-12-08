@@ -23,13 +23,13 @@ class Shift extends Model
     ];
 
     protected $casts = [
-        'user_ids'      => 'array',
-        'start_time'    => 'datetime',
-        'end_time'      => 'datetime',
-        'cash_initial'  => 'decimal:2',
+        'user_ids' => 'array',
+        'start_time' => 'datetime',
+        'end_time' => 'datetime',
+        'cash_initial' => 'decimal:2',
         'cash_expected' => 'decimal:2',
-        'cash_actual'   => 'decimal:2',
-        'difference'    => 'decimal:2',
+        'cash_actual' => 'decimal:2',
+        'difference' => 'decimal:2',
     ];
 
     /* =========================================================================
@@ -62,8 +62,12 @@ class Shift extends Model
 
     public static function getActiveShift($storeId = null)
     {
-        if (!$storeId && auth()->check()) {
-            $storeId = auth()->user()->store_id ?? session('selected_store_id');
+        if ($storeId === null && session()->has('selected_store_id') && (int) session('selected_store_id') === 0) {
+            return null;
+        }
+
+        if ($storeId === null && auth()->check() && ! session()->has('selected_store_id')) {
+            $storeId = auth()->user()->store_id;
         }
 
         $query = self::where('status', 'open');
@@ -99,9 +103,9 @@ class Shift extends Model
         $adminCash = (float) $this->transactions()
             ->where('status', 'completed')
             ->where('invoice_code', 'LIKE', 'WD-%')
-            ->whereHas('details', function($qd) {
+            ->whereHas('details', function ($qd) {
                 $qd->whereRaw('LOWER(custom_name) LIKE ?', ['%admin tunai%'])
-                   ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin cash%']);
+                    ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin cash%']);
             })
             ->sum('total_price');
 
@@ -124,9 +128,9 @@ class Shift extends Model
         $adminQris = (float) $this->transactions()
             ->where('status', 'completed')
             ->where('invoice_code', 'LIKE', 'WD-%')
-            ->whereHas('details', function($qd) {
+            ->whereHas('details', function ($qd) {
                 $qd->whereRaw('LOWER(custom_name) LIKE ?', ['%admin transfer%'])
-                   ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin qris%']);
+                    ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin qris%']);
             })
             ->sum('total_price');
 
@@ -157,7 +161,7 @@ class Shift extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        if (!$this->photo) {
+        if (! $this->photo) {
             return null;
         }
 
@@ -171,14 +175,15 @@ class Shift extends Model
 
         $cleanPath = ltrim(str_replace('public/', '', $this->photo), '/');
 
-        return asset('storage/' . $cleanPath);
+        return asset('storage/'.$cleanPath);
     }
 
     public function getStaffNamesAttribute()
     {
         if ($this->user_ids && is_array($this->user_ids)) {
-            return \App\Models\User::whereIn('id', $this->user_ids)->pluck('name')->implode(', ');
+            return User::whereIn('id', $this->user_ids)->pluck('name')->implode(', ');
         }
+
         return $this->user->name ?? '-';
     }
 

@@ -3,7 +3,8 @@
     @php
         $user = auth()->user();
         // PERBAIKAN: Berikan fallback default ID jika session masih null saat pertama kali login
-        $currentStoreId = session('selected_store_id') ?? $user->store_id ?? 1;
+        $selectedStoreId = session()->has('selected_store_id') ? (int) session('selected_store_id') : null;
+        $currentStoreId = $selectedStoreId > 0 ? $selectedStoreId : ($selectedStoreId === 0 ? null : ($user->store_id ?? 1));
         $headerActiveShift = \App\Models\Shift::getActiveShift($currentStoreId);
         $allStores = $user->isOwner() ? \App\Models\Store::where('is_active', true)->get() : collect();
     @endphp

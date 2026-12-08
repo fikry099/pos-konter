@@ -2,20 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Transaction;
+use App\Exports\TransactionHistoryExport;
 use App\Models\Category;
+use App\Models\Product;
 use App\Models\Shift;
+use App\Models\StoreProductStock;
+use App\Models\Transaction;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use App\Exports\TransactionHistoryExport;
 use Maatwebsite\Excel\Facades\Excel;
 
 class TransactionController extends Controller
 {
     private function getActiveStoreId()
     {
-        return Auth::user()->store_id ?? session('selected_store_id') ?? 1;
+        if (session()->has('selected_store_id')) {
+            $selectedStoreId = (int) session('selected_store_id');
+
+            return $selectedStoreId > 0 ? $selectedStoreId : null;
+        }
+
+        return Auth::user()->store_id ?? 1;
     }
 
     /**
@@ -23,16 +32,16 @@ class TransactionController extends Controller
      */
     private function getAllCategoryIds($catId)
     {
-        $ids = [(int)$catId];
-        
+        $ids = [(int) $catId];
+
         // Level 2 (Sub-Kategori)
         $childrenIds = Category::where('parent_id', $catId)->pluck('id')->toArray();
-        if (!empty($childrenIds)) {
+        if (! empty($childrenIds)) {
             $ids = array_merge($ids, $childrenIds);
-            
+
             // Level 3 (Kategori Spesifik/Provider)
             $grandChildrenIds = Category::whereIn('parent_id', $childrenIds)->pluck('id')->toArray();
-            if (!empty($grandChildrenIds)) {
+            if (! empty($grandChildrenIds)) {
                 $ids = array_merge($ids, $grandChildrenIds);
             }
         }
@@ -46,6 +55,7 @@ class TransactionController extends Controller
     public function getSubCategories($parentId)
     {
         $subCategories = Category::where('parent_id', $parentId)->get(['id', 'name']);
+
         return response()->json($subCategories);
     }
 
@@ -59,13 +69,13 @@ class TransactionController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('invoice_code', 'like', "%{$search}%")
-                  ->orWhereHas('details', function ($qd) use ($search) {
-                      $qd->where('target_phone', 'like', "%{$search}%")
-                        ->orWhere('custom_name', 'like', "%{$search}%")
-                        ->orWhereHas('product', function($qp) use ($search) {
-                            $qp->where('name', 'like', "%{$search}%");
-                        });
-                  });
+                    ->orWhereHas('details', function ($qd) use ($search) {
+                        $qd->where('target_phone', 'like', "%{$search}%")
+                            ->orWhere('custom_name', 'like', "%{$search}%")
+                            ->orWhereHas('product', function ($qp) use ($search) {
+                                $qp->where('name', 'like', "%{$search}%");
+                            });
+                    });
             });
         }
 
@@ -82,22 +92,22 @@ class TransactionController extends Controller
         // 4. Filter Metode Pembayaran
         if ($request->filled('payment_method')) {
             $method = strtolower($request->payment_method);
-            
+
             if ($method === 'qris') {
-                $query->where(function($q) {
+                $query->where(function ($q) {
                     $q->where('payment_method', 'qris')
-                    ->whereDoesntHave('details', function($qd) {
-                        $qd->whereRaw('LOWER(custom_name) LIKE ?', ['%admin tunai%'])
-                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin cash%']);
-                    });
+                        ->whereDoesntHave('details', function ($qd) {
+                            $qd->whereRaw('LOWER(custom_name) LIKE ?', ['%admin tunai%'])
+                                ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin cash%']);
+                        });
                 });
             } elseif ($method === 'cash' || $method === 'tunai') {
-                $query->where(function($q) {
+                $query->where(function ($q) {
                     $q->whereIn('payment_method', ['cash', 'tunai'])
-                    ->orWhereHas('details', function($qd) {
-                        $qd->whereRaw('LOWER(custom_name) LIKE ?', ['%admin tunai%'])
-                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin cash%']);
-                    });
+                        ->orWhereHas('details', function ($qd) {
+                            $qd->whereRaw('LOWER(custom_name) LIKE ?', ['%admin tunai%'])
+                                ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%admin cash%']);
+                        });
                 });
             } else {
                 $query->where('payment_method', $request->payment_method);
@@ -120,7 +130,7 @@ class TransactionController extends Controller
                 });
 
                 $query->whereDoesntHave('details', function ($qd) {
-                    $qd->where(function($qKw) {
+                    $qd->where(function ($qKw) {
                         $qKw->whereRaw('LOWER(custom_name) LIKE ?', ['%top-up%'])
                             ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%topup%'])
                             ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%dana%'])
@@ -131,36 +141,33 @@ class TransactionController extends Controller
                             ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%transfer%']);
                     });
                 });
-            } 
-            elseif (str_contains($catName, 'wallet') || str_contains($catName, 'top-up') || str_contains($catName, 'topup')) {
+            } elseif (str_contains($catName, 'wallet') || str_contains($catName, 'top-up') || str_contains($catName, 'topup')) {
                 $query->whereHas('details', function ($qd) use ($allCategoryIds) {
                     $qd->where(function ($qSub) use ($allCategoryIds) {
                         $qSub->whereHas('product', function ($qp) use ($allCategoryIds) {
                             $qp->whereIn('category_id', $allCategoryIds);
                         })
-                        ->orWhereNull('product_id')
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%top-up%'])
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%topup%'])
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%dana%'])
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%gopay%'])
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%ovo%'])
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%shopee%'])
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%linkaja%']);
+                            ->orWhereNull('product_id')
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%top-up%'])
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%topup%'])
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%dana%'])
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%gopay%'])
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%ovo%'])
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%shopee%'])
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%linkaja%']);
                     });
                 });
-            }
-            elseif (str_contains($catName, 'bank') || str_contains($catName, 'transfer')) {
+            } elseif (str_contains($catName, 'bank') || str_contains($catName, 'transfer')) {
                 $query->whereHas('details', function ($qd) use ($allCategoryIds) {
                     $qd->where(function ($qSub) use ($allCategoryIds) {
                         $qSub->whereHas('product', function ($qp) use ($allCategoryIds) {
                             $qp->whereIn('category_id', $allCategoryIds);
                         })
-                        ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%transfer%'])
-                        ->orWhere('invoice_code', 'LIKE', 'WD-%');
+                            ->orWhereRaw('LOWER(custom_name) LIKE ?', ['%transfer%'])
+                            ->orWhere('invoice_code', 'LIKE', 'WD-%');
                     });
                 });
-            }
-            else {
+            } else {
                 $query->whereHas('details.product', function ($qp) use ($allCategoryIds) {
                     $qp->whereIn('category_id', $allCategoryIds);
                 });
@@ -174,7 +181,7 @@ class TransactionController extends Controller
     {
         $storeId = $this->getActiveStoreId();
 
-        if (!$request->has('has_filter') && !$request->has('shift_id')) {
+        if (! $request->has('has_filter') && ! $request->has('shift_id')) {
             $activeShift = Shift::getActiveShift($storeId);
             if ($activeShift) {
                 $request->merge(['shift_id' => $activeShift->id]);
@@ -182,7 +189,7 @@ class TransactionController extends Controller
         }
 
         $categories = Category::whereNull('parent_id')->get();
-        $shifts     = Shift::where('store_id', $storeId)->latest()->get();
+        $shifts = Shift::where('store_id', $storeId)->latest()->get();
 
         $baseQuery = Transaction::forStore($storeId);
 
@@ -198,13 +205,13 @@ class TransactionController extends Controller
             ->get();
 
         $summary = [
-            'total_omset'  => $rawTransactions->sum('total_price'),
+            'total_omset' => $rawTransactions->sum('total_price'),
             'total_profit' => $rawTransactions->sum('total_profit'),
         ];
 
         $page = request()->get('page', 1);
         $perPage = 15;
-        $transactions = new \Illuminate\Pagination\LengthAwarePaginator(
+        $transactions = new LengthAwarePaginator(
             $rawTransactions->forPage($page, $perPage)->values(),
             $rawTransactions->count(),
             $perPage,
@@ -220,7 +227,7 @@ class TransactionController extends Controller
         if (Auth::user()->role === 'owner') {
             return response()->json([
                 'success' => false,
-                'message' => 'Owner hanya bertugas memantau/mengaudit dan tidak dapat membatalkan transaksi.'
+                'message' => 'Owner hanya bertugas memantau/mengaudit dan tidak dapat membatalkan transaksi.',
             ], 403);
         }
 
@@ -239,26 +246,26 @@ class TransactionController extends Controller
             if ($transaction->status === 'cancelled') {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Transaksi ini sudah dibatalkan sebelumnya.'
+                    'message' => 'Transaksi ini sudah dibatalkan sebelumnya.',
                 ], 400);
             }
 
             foreach ($transaction->details as $detail) {
                 if ($detail->product_id) {
-                    $product = \App\Models\Product::find($detail->product_id);
+                    $product = Product::find($detail->product_id);
 
-                    $storeStock = \App\Models\StoreProductStock::where('store_id', $transaction->store_id)
+                    $storeStock = StoreProductStock::where('store_id', $transaction->store_id)
                         ->where('product_id', $detail->product_id)
                         ->first();
 
                     if ($storeStock) {
                         $storeStock->increment('stock', $detail->qty);
                     } else {
-                        \App\Models\StoreProductStock::create([
-                            'store_id'   => $transaction->store_id,
+                        StoreProductStock::create([
+                            'store_id' => $transaction->store_id,
                             'product_id' => $detail->product_id,
-                            'stock'      => $detail->qty,
-                            'min_stock'  => 5,
+                            'stock' => $detail->qty,
+                            'min_stock' => 5,
                         ]);
                     }
 
@@ -269,24 +276,25 @@ class TransactionController extends Controller
             }
 
             $transaction->update([
-                'status'        => 'cancelled',
+                'status' => 'cancelled',
                 'cancel_reason' => $request->cancel_reason,
-                'cancelled_by'  => Auth::id(),
-                'cancelled_at'  => now(),
+                'cancelled_by' => Auth::id(),
+                'cancelled_at' => now(),
             ]);
 
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Transaksi berhasil dibatalkan, stok produk telah dikembalikan, dan laci kasir telah disesuaikan!'
+                'message' => 'Transaksi berhasil dibatalkan, stok produk telah dikembalikan, dan laci kasir telah disesuaikan!',
             ]);
 
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal membatalkan transaksi: ' . $e->getMessage()
+                'message' => 'Gagal membatalkan transaksi: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -316,11 +324,11 @@ class TransactionController extends Controller
             $shift = Shift::getActiveShift($storeId) ?? Shift::where('store_id', $storeId)->latest()->first();
         }
 
-        $fileName = 'Laporan_Transaksi_' . date('Ymd_His') . '.xlsx';
+        $fileName = 'Laporan_Transaksi_'.date('Ymd_His').'.xlsx';
 
         // 2. PASSING TRANSAKSI DAN OBJECT SHIFT KE TRANSACTIONHISTORYEXPORT
         return Excel::download(
-            new TransactionHistoryExport($transactions, $shift), 
+            new TransactionHistoryExport($transactions, $shift),
             $fileName
         );
     }
