@@ -49,6 +49,10 @@
                     <p id="modal_cash_sales" class="font-mono font-extrabold text-indigo-700 mt-0.5 truncate">-</p>
                 </div>
                 <div>
+                    <p class="text-[9px] text-indigo-400 font-bold uppercase">Penerimaan Selisih Retur Tunai</p>
+                    <p id="modal_cash_return_receipts" class="font-mono font-extrabold text-indigo-700 mt-0.5 truncate">-</p>
+                </div>
+                <div>
                     <p class="text-[9px] text-indigo-400 font-bold uppercase">Pengeluaran Kas</p>
                     <p id="modal_expenses" class="font-mono font-extrabold text-rose-600 mt-0.5 truncate">-</p>
                 </div>

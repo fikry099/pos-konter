@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\PpobServer;
+use App\Models\PpobServerBalance;
+use App\Models\Store;
+use Illuminate\Database\Seeder;
 
 class PpobServerSeeder extends Seeder
 {
@@ -16,14 +18,26 @@ class PpobServerSeeder extends Seeder
             'Digipos',
             'Rita',
             'Dompul',
-            'Simpel'
+            'Simpel',
         ];
 
+        $storeIds = Store::query()->pluck('id');
+
         foreach ($servers as $serverName) {
-            PpobServer::firstOrCreate(
+            $server = PpobServer::firstOrCreate(
                 ['name' => $serverName],
-                ['balance' => 0, 'is_active' => true]
+                ['is_active' => true]
             );
+
+            foreach ($storeIds as $storeId) {
+                PpobServerBalance::firstOrCreate(
+                    [
+                        'store_id' => $storeId,
+                        'ppob_server_id' => $server->id,
+                    ],
+                    ['balance' => 0],
+                );
+            }
         }
     }
 }

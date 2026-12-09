@@ -42,7 +42,7 @@
             <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; color: #047857;">Rp {{ number_format($summary['total_cash'] ?? 0, 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td style="border: 1px solid #cbd5e1; padding: 6px;">Penerimaan Non-Tunai (Termasuk Dana Tarik Tunai Masuk)</td>
+            <td style="border: 1px solid #cbd5e1; padding: 6px;">Penerimaan Non-Tunai (Termasuk Biaya Admin, Tanpa Nominal Tarik Tunai)</td>
             <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: right; color: #6b21a8;">Rp {{ number_format($summary['total_qris'] ?? 0, 0, ',', '.') }}</td>
         </tr>
     </tbody>

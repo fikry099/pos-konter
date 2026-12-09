@@ -149,16 +149,7 @@ class DashboardController extends Controller
 
         $activeShift = Shift::where('store_id', $storeId)->where('status', 'open')->with(['user', 'expenses'])->first();
 
-        $currentCashSales = 0;
-        $currentExpenses = 0;
-
-        if ($activeShift) {
-            $currentExpenses = $activeShift->expenses->sum('amount');
-            $currentCashSales = Transaction::forStore($storeId)
-                ->where('shift_id', $activeShift->id)
-                ->where('payment_method', 'cash')
-                ->sum('total_price');
-        }
+        $currentExpectedCash = $activeShift ? $activeShift->calculateExpectedCash() : 0;
 
         $shifts = Shift::where('store_id', $storeId)->with(['user', 'expenses'])->latest()->get();
 
@@ -168,18 +159,15 @@ class DashboardController extends Controller
             ->where('status', 'closed')
             ->whereDate('created_at', '>=', $startOfMonth)
             ->get()
-            ->sum(function ($shift) {
-                $expected = ($shift->start_cash ?? 0) + ($shift->cash_sales ?? 0) - ($shift->total_expenses ?? 0);
-
-                return ($shift->end_cash ?? 0) - $expected;
+            ->sum(function (Shift $shift): float {
+                return (float) ($shift->cash_actual ?? 0) - $shift->calculateExpectedCash();
             });
 
         $expenses = Expense::where('store_id', $storeId)->with('user')->latest()->get();
 
         return view('owner.monitoring', compact(
             'activeShift',
-            'currentCashSales',
-            'currentExpenses',
+            'currentExpectedCash',
             'shifts',
             'totalSelisihBulanIni',
             'expenses'

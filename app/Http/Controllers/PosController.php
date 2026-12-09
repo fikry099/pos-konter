@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\PpobServer;
+use App\Models\PpobServerBalance;
 use App\Models\Product;
 use App\Models\Shift;
 use App\Models\StoreProductStock;
@@ -805,7 +806,14 @@ class PosController extends Controller
 
                     if ($ppobServer) {
                         $totalItemCost = (float) $item['cost_price'] * (int) $item['qty'];
-                        $ppobServer->decrement('balance', $totalItemCost);
+                        $branchBalance = PpobServerBalance::firstOrCreate(
+                            [
+                                'store_id' => $storeId,
+                                'ppob_server_id' => $ppobServer->id,
+                            ],
+                            ['balance' => 0],
+                        );
+                        $branchBalance->decrement('balance', $totalItemCost);
                     }
                 }
                 if ($productType !== 'digital' && ! empty($item['product_id'])) {

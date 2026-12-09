@@ -50,6 +50,7 @@
         document.getElementById('modal_close_date').innerText = data.closeDate;
         document.getElementById('modal_start_cash').innerText = data.startCash;
         document.getElementById('modal_cash_sales').innerText = data.cashSales;
+        document.getElementById('modal_cash_return_receipts').innerText = data.cashReturnReceipts;
         document.getElementById('modal_expenses').innerText = data.expenses;
         document.getElementById('modal_expected').innerText = data.expected;
         document.getElementById('modal_actual').innerText = data.actual;

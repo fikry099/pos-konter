@@ -20,7 +20,8 @@
             <tbody class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
                 @forelse($shifts as $shift)
                     @php
-                        $cashSales     = $shift->total_sales;
+                        $cashSales     = $shift->total_cash_sales;
+                        $cashReturnReceipts = $shift->total_cash_return_receipts;
                         $shiftExpenses = $shift->total_expenses;
                         $expected      = $shift->calculateExpectedCash();
                         $actual        = $shift->cash_actual;
@@ -33,6 +34,7 @@
                         closeDate: '{{ $shift->status === 'closed' ? $shift->updated_at->format('d M Y, H:i') . ' WIB' : 'Masih Aktif' }}',
                         startCash: 'Rp {{ number_format($shift->cash_initial ?? 0, 0, ',', '.') }}',
                         cashSales: 'Rp {{ number_format($cashSales, 0, ',', '.') }}',
+                        cashReturnReceipts: 'Rp {{ number_format($cashReturnReceipts, 0, ',', '.') }}',
                         expenses: 'Rp {{ number_format($shiftExpenses, 0, ',', '.') }}',
                         expected: 'Rp {{ number_format($expected, 0, ',', '.') }}',
                         actual: '{{ $shift->status === 'closed' ? 'Rp ' . number_format($actual, 0, ',', '.') : '-' }}',

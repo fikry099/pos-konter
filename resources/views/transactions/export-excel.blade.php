@@ -21,18 +21,13 @@
         @php
             $initialCash     = $shift->cash_initial ?? 0;
             
-            // Hitung Penjualan Tunai & QRIS dari koleksi transaksi shift yang tidak cancelled
-            $validTrx        = $transactions->where('status', '!=', 'cancelled');
-            $cashSales       = $validTrx->where('payment_method', 'cash')->sum('total_price');
-            $qrisSales      = $validTrx->where('payment_method', 'qris')->sum('total_price');
-            
-            // Pengeluaran Kas toko pada shift ini (jika ada relasi expenses)
-            $totalExpense    = $shift->expenses ? $shift->expenses->sum('amount') : 0;
-            
-            // Ekspektasi kas laci & Fisik laci asli dari controller/model
-            $expectedCash    = $shift->cash_expected ?? ($initialCash + $cashSales - $totalExpense);
-            $actualCash      = $shift->cash_actual ?? $expectedCash;
-            $differenceCash  = $shift->difference ?? ($actualCash - $expectedCash);
+            $cashSales       = $shift->total_cash_sales;
+            $cashReturnReceipts = $shift->total_cash_return_receipts;
+            $qrisSales       = $shift->total_qris_sales;
+            $totalExpense    = $shift->total_expenses;
+            $expectedCash    = $shift->calculateExpectedCash();
+            $actualCash      = $shift->cash_actual;
+            $differenceCash  = $actualCash !== null ? (float) $actualCash - $expectedCash : null;
             
             $cashierName     = $shift->user->name ?? 'Kasir';
             $startTime       = $shift->start_time ? \Carbon\Carbon::parse($shift->start_time)->format('d/m/Y H:i') : '-';
@@ -58,7 +53,11 @@
             <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; color: #047857; font-weight: bold;">{{ $cashSales }}</td>
         </tr>
         <tr>
-            <td colspan="6" style="font-weight: bold; background-color: #F8FAFC;">(+) PENJUALAN QRIS</td>
+            <td colspan="6" style="font-weight: bold; background-color: #F8FAFC;">(+) SELISIH RETUR TUNAI</td>
+            <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; color: #047857; font-weight: bold;">{{ $cashReturnReceipts }}</td>
+        </tr>
+        <tr>
+            <td colspan="6" style="font-weight: bold; background-color: #F8FAFC;">(+) PENJUALAN NON-TUNAI</td>
             <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; color: #854D0E; font-weight: bold;">{{ $qrisSales }}</td>
         </tr>
         <tr>
@@ -71,12 +70,12 @@
         </tr>
         <tr>
             <td colspan="6" style="font-weight: bold; background-color: #E0E7FF;">FISIK LACI ASLI (INPUT KASIR)</td>
-            <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; font-weight: bold; background-color: #E0E7FF;">{{ $actualCash }}</td>
+            <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; font-weight: bold; background-color: #E0E7FF;">{{ $actualCash ?? '-' }}</td>
         </tr>
         <tr>
-            <td colspan="6" style="font-weight: bold; background-color: {{ $differenceCash < 0 ? '#FEE2E2' : '#DCFCE7' }};">SELISIH PEMBUKUAN</td>
-            <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; font-weight: bold; background-color: {{ $differenceCash < 0 ? '#FEE2E2' : '#DCFCE7' }}; color: {{ $differenceCash < 0 ? '#B91C1C' : '#15803D' }};">
-                {{ $differenceCash >= 0 ? '+' : '' }}{{ $differenceCash }}
+            <td colspan="6" style="font-weight: bold; background-color: {{ $differenceCash === null ? '#F1F5F9' : ($differenceCash < 0 ? '#FEE2E2' : '#DCFCE7') }};">SELISIH PEMBUKUAN</td>
+            <td colspan="{{ $isOwner ? 5 : 3 }}" style="text-align: right; font-weight: bold; background-color: {{ $differenceCash === null ? '#F1F5F9' : ($differenceCash < 0 ? '#FEE2E2' : '#DCFCE7') }}; color: {{ $differenceCash === null ? '#475569' : ($differenceCash < 0 ? '#B91C1C' : '#15803D') }};">
+                {{ $differenceCash === null ? 'Belum Ditutup' : (($differenceCash >= 0 ? '+' : '').$differenceCash) }}
             </td>
         </tr>
 

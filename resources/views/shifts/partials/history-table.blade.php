@@ -30,10 +30,11 @@
                     @php
                         // MENGGUNAKAN ATRIBUT & METHOD RESMI MODEL SHIFT YANG SUDAH DIPERBAIKI
                         $cashSales    = $shift->total_cash_sales;
+                        $cashReturnReceipts = $shift->total_cash_return_receipts;
                         $qrisSales    = $shift->total_qris_sales;
                         $expenses     = $shift->total_expenses;
                         $expectedCash = $shift->calculateExpectedCash();
-                        $difference   = $shift->cash_actual ? ($shift->cash_actual - $expectedCash) : $shift->difference;
+                        $difference   = $shift->cash_actual !== null ? ((float) $shift->cash_actual - $expectedCash) : $shift->difference;
                     @endphp
                     <tr class="hover:bg-indigo-50/40 transition">
                         <td class="py-3 px-3.5 font-bold text-slate-800 text-xs sm:text-sm">
@@ -49,7 +50,7 @@
                             Rp {{ number_format($shift->cash_initial, 0, ',', '.') }}
                         </td>
                         <td class="py-3 px-3.5 text-right font-mono font-bold text-slate-800 text-xs">
-                            {{ $shift->cash_actual ? 'Rp ' . number_format($shift->cash_actual, 0, ',', '.') : '-' }}
+                            {{ $shift->cash_actual !== null ? 'Rp ' . number_format($shift->cash_actual, 0, ',', '.') : '-' }}
                         </td>
                         <td class="py-3 px-3.5 text-right font-mono font-bold text-xs">
                             @if(!$shift->end_time)
@@ -78,6 +79,7 @@
                                 'end'           => $shift->end_time ? $shift->end_time->format('d/m/Y H:i') . ' WIB' : 'Masih Berlangsung',
                                 'initial'       => $shift->cash_initial,
                                 'cash_sales'    => $cashSales,
+                                'cash_return_receipts' => $cashReturnReceipts,
                                 'qris_sales'    => $qrisSales,
                                 'expenses'      => $expenses,
                                 'expected_cash' => $expectedCash,

@@ -34,7 +34,7 @@
             <div class="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 flex items-center justify-between sm:block">
                 <p class="text-[9px] font-bold text-purple-400 uppercase tracking-wider">Estimasi Kas di Laci</p>
                 <p class="text-xs sm:text-sm font-black font-mono text-purple-700 sm:mt-0.5">
-                    Rp {{ number_format(($activeShift->cash_initial ?? 0) + ($currentCashSales ?? 0) - ($currentExpenses ?? 0), 0, ',', '.') }}
+                    Rp {{ number_format($currentExpectedCash, 0, ',', '.') }}
                 </p>
             </div>
         </div>

@@ -113,8 +113,9 @@ class BookkeepingCategorySummaryTest extends TestCase
             'net_profit' => 30000.0,
             'total_bonus_allocation' => 5000.0,
             'total_cash' => 60000.0,
-            'total_qris' => 530000.0,
+            'total_qris' => 30000.0,
         ], $response->viewData('financialSummary'));
+        $response->assertSeeText('Termasuk biaya admin non-tunai; tanpa nominal tarik tunai');
         $inactiveEmployeeBonus = collect($response->viewData('employeeReport'))
             ->firstWhere('user_id', $inactiveEmployee->id);
         $this->assertSame(3000, $inactiveEmployeeBonus['total_bonus']);
@@ -128,6 +129,7 @@ class BookkeepingCategorySummaryTest extends TestCase
             $exportHtml = $export->view()->render();
 
             return str_contains($exportHtml, 'Laba Bersih (Profit Transaksi dikurangi Beban Bonus Karyawan)')
+                && str_contains($exportHtml, 'Penerimaan Non-Tunai (Termasuk Biaya Admin, Tanpa Nominal Tarik Tunai)')
                 && str_contains($exportHtml, 'Rp 30.000')
                 && str_contains($exportHtml, 'Rp 5.000');
         });

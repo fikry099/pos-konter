@@ -8,6 +8,7 @@ use App\Http\Controllers\CashOutController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\OwnerPpobServerSummaryController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\PpobServerController;
 use App\Http\Controllers\ProductController;
@@ -106,6 +107,14 @@ Route::middleware(['auth'])->group(function () {
 
         // Monitoring Shift, Absensi, & Audit Laci Seluruh Toko
         Route::get('/owner/monitoring', [DashboardController::class, 'monitoring'])->name('owner.monitoring');
+
+        // Ringkasan Saldo Server PPOB Seluruh Cabang
+        Route::get('/owner/ppob-server-summary', [OwnerPpobServerSummaryController::class, 'index'])
+            ->name('owner.ppob-server-summary');
+        Route::post(
+            '/owner/ppob-server-summary/stores/{store}/servers/{server}/balance',
+            [OwnerPpobServerSummaryController::class, 'updateBalance'],
+        )->name('owner.ppob-server-summary.balance.update');
 
         // Pembukuan Keuangan, Export Excel, Rekap Bonus, & Detail Absensi Karyawan
         Route::get('/owner/bookkeeping', [BookkeepingController::class, 'index'])->name('owner.bookkeeping');

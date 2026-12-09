@@ -148,7 +148,7 @@
                     <div class="text-base sm:text-xl font-black text-purple-900 font-mono">
                         Rp {{ number_format($financialSummary['total_qris'] ?? 0, 0, ',', '.') }}
                     </div>
-                    <span class="text-[10px] text-purple-700/80 font-medium block">Termasuk dana tarik tunai masuk; bukan saldo akhir rekening</span>
+                    <span class="text-[10px] text-purple-700/80 font-medium block">Termasuk biaya admin non-tunai; tanpa nominal tarik tunai</span>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shrink-0 border border-purple-200">
                     <i class="fa-solid fa-building-columns"></i>

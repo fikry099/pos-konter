@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -54,6 +55,11 @@ class Shift extends Model
     public function expenses(): HasMany
     {
         return $this->hasMany(Expense::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(ProductReturn::class);
     }
 
     /* =========================================================================
@@ -109,7 +115,7 @@ class Shift extends Model
             })
             ->sum('total_price');
 
-        return $regularCash + $adminCash;
+        return $regularCash + $adminCash - $this->getReturnAdjustmentsForOriginalPaymentMethods(['cash', 'tunai']);
     }
 
     /**
@@ -134,7 +140,12 @@ class Shift extends Model
             })
             ->sum('total_price');
 
-        return $regularQris + $adminQris;
+        return $regularQris + $adminQris - $this->getReturnAdjustmentsForOriginalPaymentMethods(['qris', 'transfer']);
+    }
+
+    public function getTotalCashReturnReceiptsAttribute(): float
+    {
+        return (float) $this->returns()->sum('price_difference');
     }
 
     public function getTotalProfitAttribute(): float
@@ -156,7 +167,24 @@ class Shift extends Model
      */
     public function calculateExpectedCash(): float
     {
-        return ($this->cash_initial + $this->total_cash_sales) - $this->total_expenses;
+        return ($this->cash_initial + $this->total_cash_sales + $this->total_cash_return_receipts) - $this->total_expenses;
+    }
+
+    /**
+     * Remove return price differences from the original transaction shift's payment bucket.
+     *
+     * @param  list<string>  $paymentMethods
+     */
+    private function getReturnAdjustmentsForOriginalPaymentMethods(array $paymentMethods): float
+    {
+        return (float) ProductReturn::query()
+            ->whereHas('transaction', function (Builder $query) use ($paymentMethods): void {
+                $query->where('shift_id', $this->id)
+                    ->where('status', 'completed')
+                    ->whereIn('payment_method', $paymentMethods)
+                    ->where('invoice_code', 'NOT LIKE', 'WD-%');
+            })
+            ->sum('price_difference');
     }
 
     public function getPhotoUrlAttribute(): ?string

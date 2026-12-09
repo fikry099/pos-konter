@@ -2,52 +2,76 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PpobServer;
 use App\Models\PpobDeposit;
+use App\Models\PpobServer;
+use App\Models\PpobServerBalance;
+use App\Models\Store;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class PpobServerController extends Controller
 {
     /**
      * Menampilkan halaman utama monitoring saldo server dan riwayat isi ulang
      */
-    public function index(Request $request)
+    public function index(Request $request): View|RedirectResponse
     {
-        // 1. Ambil data server PPOB
-        $servers = PpobServer::with(['deposits' => fn($q) => $q->latest()->limit(5)])->get();
+        $store = $this->activeStore();
 
-        // 2. Ambil parameter bulan dari request (Default: bulan & tahun saat ini)
+        if (! $store) {
+            $redirectRoute = Auth::user()->isOwner() ? 'dashboard' : 'shifts.index';
+
+            return redirect()->route($redirectRoute)
+                ->with('error', 'Pilih satu cabang terlebih dahulu untuk melihat saldo server.');
+        }
+
+        $servers = PpobServer::with([
+            'balances' => function (HasMany $balances) use ($store): void {
+                $balances->where('store_id', $store->id);
+            },
+        ])->get();
         $month = $request->input('month', date('Y-m'));
 
-        // 3. Query riwayat isi ulang saldo berdasarkan bulan & tahun yang dipilih
         $recentDeposits = PpobDeposit::with(['server', 'user'])
+            ->where('store_id', $store->id)
             ->whereYear('created_at', substr($month, 0, 4))
             ->whereMonth('created_at', substr($month, 5, 2))
             ->latest()
             ->paginate(10)
-            ->appends(['month' => $month]); // Menjaga filter bulan tetap aktif saat berpindah pagenation
+            ->appends(['month' => $month]);
 
-        return view('ppob_servers.index', compact('servers', 'recentDeposits'));
+        return view('ppob_servers.index', compact('servers', 'recentDeposits', 'store'));
     }
 
     /**
      * Menyimpan server / aplikasi PPOB baru (misal: Propana, Seabank, Mitra Shopee)
      */
-    public function storeServer(Request $request)
+    public function storeServer(Request $request): RedirectResponse
     {
         $request->validate([
             'name' => 'required|string|unique:ppob_servers,name|max:50',
-            'initial_balance' => 'nullable|numeric|min:0'
         ], [
             'name.unique' => 'Nama server/aplikasi ini sudah terdaftar!',
         ]);
 
-        PpobServer::create([
-            'name' => trim($request->name),
-            'balance' => $request->initial_balance ?? 0,
-        ]);
+        DB::transaction(function () use ($request): void {
+            $server = PpobServer::create([
+                'name' => trim($request->name),
+                'is_active' => true,
+            ]);
+
+            foreach (Store::query()->pluck('id') as $storeId) {
+                PpobServerBalance::create([
+                    'store_id' => $storeId,
+                    'ppob_server_id' => $server->id,
+                    'balance' => 0,
+                ]);
+            }
+        });
 
         return back()->with('success', 'Server PPOB baru berhasil ditambahkan!');
     }
@@ -55,35 +79,60 @@ class PpobServerController extends Controller
     /**
      * Menambahkan isi ulang saldo (deposit) ke server tertentu
      */
-    public function addDeposit(Request $request)
+    public function addDeposit(Request $request): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'ppob_server_id' => 'required|exists:ppob_servers,id',
             'amount' => 'required|numeric|min:1',
-            'notes' => 'nullable|string|max:255'
+            'notes' => 'nullable|string|max:255',
         ]);
 
-        DB::beginTransaction();
-        try {
-            $server = PpobServer::findOrFail($request->ppob_server_id);
-            
-            // 1. Tambah saldo pada server terkait
-            $server->increment('balance', $request->amount);
+        $store = $this->activeStore();
 
-            // 2. Catat riwayat isi ulang ke tabel deposit
+        if (! $store) {
+            return back()->with('error', 'Pilih satu cabang terlebih dahulu untuk mengisi saldo server.');
+        }
+
+        $server = PpobServer::findOrFail($validated['ppob_server_id']);
+
+        DB::transaction(function () use ($validated, $server, $store): void {
+            $balance = PpobServerBalance::firstOrCreate(
+                [
+                    'store_id' => $store->id,
+                    'ppob_server_id' => $server->id,
+                ],
+                ['balance' => 0],
+            );
+            $balance->increment('balance', $validated['amount']);
+
             PpobDeposit::create([
                 'ppob_server_id' => $server->id,
-                'amount' => $request->amount,
-                'notes' => $request->notes,
+                'store_id' => $store->id,
+                'amount' => $validated['amount'],
+                'notes' => $validated['notes'] ?? null,
                 'user_id' => Auth::id(),
             ]);
+        });
 
-            DB::commit();
-            return back()->with('success', 'Isi ulang saldo ' . $server->name . ' sebesar Rp ' . number_format($request->amount, 0, ',', '.') . ' berhasil!');
+        return back()->with(
+            'success',
+            'Isi ulang saldo '.$server->name.' cabang '.$store->name.' sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil!',
+        );
+    }
 
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Gagal menambahkan saldo: ' . $e->getMessage());
+    private function activeStore(): ?Store
+    {
+        $user = Auth::user();
+
+        if (session()->has('selected_store_id')) {
+            $selectedStoreId = (int) session('selected_store_id');
+            $storeId = $selectedStoreId > 0 ? $selectedStoreId : null;
+        } elseif ($user->isOwner()) {
+            $storeId = (int) ($user->store_id ?? 1);
+        } else {
+            $storeId = $user->store_id;
         }
+
+        return $storeId ? Store::find($storeId) : null;
     }
 }

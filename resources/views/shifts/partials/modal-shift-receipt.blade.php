@@ -48,7 +48,11 @@
                         <td class="val font-bold" id="receipt_cash_sales">Rp 0</td>
                     </tr>
                     <tr>
-                        <td class="lbl">(+) PENJUALAN QRIS</td>
+                        <td class="lbl">(+) SELISIH RETUR TUNAI</td>
+                        <td class="val font-bold" id="receipt_cash_return_receipts">Rp 0</td>
+                    </tr>
+                    <tr>
+                        <td class="lbl">(+) PENJUALAN NON-TUNAI</td>
                         <td class="val font-bold" id="receipt_qris_sales">Rp 0</td>
                     </tr>
                     <tr>
@@ -200,6 +204,7 @@
 
         document.getElementById('receipt_initial').innerText = formatRupiahIDR(data.initial);
         document.getElementById('receipt_cash_sales').innerText = formatRupiahIDR(data.cash_sales);
+        document.getElementById('receipt_cash_return_receipts').innerText = formatRupiahIDR(data.cash_return_receipts);
         document.getElementById('receipt_qris_sales').innerText = formatRupiahIDR(data.qris_sales);
         document.getElementById('receipt_expenses').innerText = formatRupiahIDR(data.expenses);
 
@@ -273,6 +278,7 @@
 
                 let initial   = document.getElementById('receipt_initial')?.innerText || 'Rp 0';
                 let cashSales = document.getElementById('receipt_cash_sales')?.innerText || 'Rp 0';
+                let cashReturnReceipts = document.getElementById('receipt_cash_return_receipts')?.innerText || 'Rp 0';
                 let qrisSales = document.getElementById('receipt_qris_sales')?.innerText || 'Rp 0';
                 let expenses  = document.getElementById('receipt_expenses')?.innerText || 'Rp 0';
 
@@ -304,7 +310,8 @@
                     .line('--------------------------------')
                     .line('MODAL AWAL  : ' + initial)
                     .line('(+) TUNAI   : ' + cashSales)
-                    .line('(+) QRIS    : ' + qrisSales)
+                    .line('(+) RETUR   : ' + cashReturnReceipts)
+                    .line('(+) NON-TUNAI: ' + qrisSales)
                     .line('(-) KAS OUT : ' + expenses)
                     .line('--------------------------------')
                     .line('EKSPEKTASI  : ' + expected)

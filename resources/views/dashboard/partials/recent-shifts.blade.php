@@ -28,6 +28,11 @@
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
                 @forelse($recentShifts as $shift)
+                    @php
+                        $difference = $shift->status === 'closed' && $shift->cash_actual !== null
+                            ? (float) $shift->cash_actual - $shift->calculateExpectedCash()
+                            : $shift->difference;
+                    @endphp
                     <tr class="hover:bg-indigo-50/40 transition">
                         <!-- 1. KASIR / TIM -->
                         <td class="py-2.5 px-3 font-bold text-slate-800 text-xs">
@@ -69,8 +74,8 @@
                             @if($shift->status === 'open')
                                 <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-100 inline-block">Berjalan</span>
                             @else
-                                <span class="{{ $shift->difference < 0 ? 'text-rose-600 font-bold' : ($shift->difference > 0 ? 'text-blue-600 font-bold' : 'text-slate-600 font-bold') }}">
-                                    Rp {{ number_format($shift->difference, 0, ',', '.') }}
+                                <span class="{{ $difference < 0 ? 'text-rose-600 font-bold' : ($difference > 0 ? 'text-blue-600 font-bold' : 'text-slate-600 font-bold') }}">
+                                    Rp {{ number_format($difference, 0, ',', '.') }}
                                 </span>
                             @endif
                         </td>

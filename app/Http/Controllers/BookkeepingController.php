@@ -291,15 +291,25 @@ class BookkeepingController extends Controller
                 && in_array($method, ['qris', 'transfer', 'bank', 'ewallet', 'non-cash'], true);
         })->sum('total_price');
 
-        // Nominal tarik tunai masuk ke rekening, tetapi bukan omzet toko.
-        $cashWithdrawalReceipts = (float) $transactions->filter(function ($trx) {
+        // Only the earned admin fee is non-cash income from a cash withdrawal.
+        $cashWithdrawalNonCashFees = (float) $transactions->filter(function ($trx) {
             $method = strtolower($trx->payment_method ?? '');
 
-            return str_starts_with($trx->invoice_code ?? '', 'WD-')
-                && in_array($method, ['qris', 'transfer', 'bank', 'ewallet', 'non-cash'], true);
-        })->sum('pay_amount');
+            if (! str_starts_with($trx->invoice_code ?? '', 'WD-')
+                || ! in_array($method, ['qris', 'transfer', 'bank', 'ewallet', 'non-cash'], true)) {
+                return false;
+            }
 
-        $totalQris = $regularNonCash + $cashWithdrawalReceipts;
+            return $trx->details->contains(function ($detail) {
+                $customName = strtolower($detail->custom_name ?? '');
+
+                return str_contains($customName, 'admin transfer')
+                    || str_contains($customName, 'admin tf')
+                    || str_contains($customName, 'admin qris');
+            });
+        })->sum('total_price');
+
+        $totalQris = $regularNonCash + $cashWithdrawalNonCashFees;
 
         $totalBonusAllocation = (float) $employeeReport->sum('total_bonus');
 

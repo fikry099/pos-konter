@@ -18,7 +18,7 @@ class UserSeeder extends Seeder
         // 1. Akun Owner (Akses Global - Semua Cabang)
         User::create([
             'name'     => 'Owner',
-            'email'    => 'Onynovia27@gmail.com',
+            'email'    => '',
             'password' => Hash::make('password123'),
             'role'     => 'owner',
             'store_id' => null,

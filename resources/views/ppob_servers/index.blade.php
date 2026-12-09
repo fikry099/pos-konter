@@ -8,7 +8,9 @@
             <h1 class="text-base sm:text-xl font-black text-slate-800 flex items-center">
                 <i class="fa-solid fa-server text-amber-500 mr-2 text-lg sm:text-xl"></i> Monitor & Saldo Server PPOB
             </h1>
-            <p class="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5">Pantau sisa deposit aplikasi transaksi secara real-time untuk kelancaran operasional konter.</p>
+            <p class="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5">
+                Saldo dan riwayat untuk cabang <span class="font-extrabold text-indigo-600">{{ $store->name }}</span>.
+            </p>
         </div>
         <!-- TOMBOL AKSI -->
         <div class="flex items-center gap-2 shrink-0">
@@ -28,6 +30,7 @@
         @forelse($servers as $server)
             @php
                 $sName = strtolower($server->name);
+                $branchBalance = (float) ($server->balances->first()?->balance ?? 0);
                 
                 // MAPPING ATRIBUT GAMBAR LOGO & WARNA TEMPLATE BORDER/BG
                 if (str_contains($sName, 'propana')) {
@@ -64,7 +67,7 @@
                     $btnBg   = 'bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white';
                 }
 
-                $isEmpty = $server->balance <= 0;
+                $isEmpty = $branchBalance <= 0;
             @endphp
 
             <div class="p-5 rounded-3xl border transition-all duration-200 relative overflow-hidden group shadow-xs hover:shadow-md {{ $cardBg }}">
@@ -91,7 +94,7 @@
 
                 <div class="relative z-10 space-y-3">
                     <div class="text-2xl font-black font-mono tracking-tight text-rose-600">
-                        Rp {{ number_format($server->balance, 0, ',', '.') }}
+                        Rp {{ number_format($branchBalance, 0, ',', '.') }}
                     </div>
 
                     <div class="flex items-center justify-between pt-1">
@@ -103,7 +106,7 @@
                             @endif
                         </span>
 
-                        <button type="button" onclick="quickDeposit({{ $server->id }}, '{{ $server->name }}', 'Rp {{ number_format($server->balance, 0, ',', '.') }}')" 
+                        <button type="button" onclick="quickDeposit({{ $server->id }}, '{{ $server->name }}', 'Rp {{ number_format($branchBalance, 0, ',', '.') }}')"
                                 class="text-[11px] font-extrabold px-3.5 py-1.5 rounded-xl transition cursor-pointer active:scale-95 shadow-2xs {{ $btnBg }}">
                             + Top Up
                         </button>
@@ -248,7 +251,8 @@
                 @php
                     $firstServer = $servers->first();
                     $defaultServerId = $firstServer ? $firstServer->id : '';
-                    $defaultServerName = $firstServer ? $firstServer->name . ' (Sisa: Rp ' . number_format($firstServer->balance, 0, ',', '.') . ')' : 'Pilih Server';
+                    $firstServerBalance = $firstServer ? (float) ($firstServer->balances->first()?->balance ?? 0) : 0;
+                    $defaultServerName = $firstServer ? $firstServer->name . ' (Sisa: Rp ' . number_format($firstServerBalance, 0, ',', '.') . ')' : 'Pilih Server';
                 @endphp
                 <input type="hidden" name="ppob_server_id" id="select_server_id" value="{{ $defaultServerId }}" required>
                 <button type="button" onclick="openServerSelectionModal()" class="w-full text-xs font-black bg-indigo-50 border-2 border-indigo-200 hover:border-indigo-400 text-indigo-950 rounded-2xl px-4 py-3 flex items-center justify-between cursor-pointer active:scale-98 transition-all shadow-xs">
@@ -291,7 +295,8 @@
         <div class="space-y-2 max-h-72 overflow-y-auto pt-1">
             @foreach($servers as $s)
                 @php
-                    $label = $s->name . ' (Sisa: Rp ' . number_format($s->balance, 0, ',', '.') . ')';
+                    $serverBalance = (float) ($s->balances->first()?->balance ?? 0);
+                    $label = $s->name . ' (Sisa: Rp ' . number_format($serverBalance, 0, ',', '.') . ')';
                 @endphp
                 <button type="button" onclick="selectServerModal('{{ $s->id }}', '{{ $label }}')" class="server-modal-item w-full text-left px-4 py-3.5 rounded-2xl text-xs font-black transition-all flex items-center justify-between cursor-pointer active:scale-95 {{ $loop->first ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-50 text-slate-700 hover:bg-slate-100' }}" data-val="{{ $s->id }}" data-label="{{ $label }}">
                     <span class="flex items-center space-x-2.5 truncate">
@@ -316,16 +321,17 @@
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
-        <form action="{{ route('ppob_servers.store') }}" method="POST" class="space-y-3.5" onsubmit="prepareServerForm(this)">
+        <form action="{{ route('ppob_servers.store') }}" method="POST" class="space-y-3.5">
             @csrf
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Nama Server / Aplikasi</label>
                 <input type="text" name="name" required autocomplete="off" placeholder="Contoh: Otomax, Flash, dll" class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-2xl font-bold focus:outline-none focus:border-indigo-500">
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Saldo Awal (Opsional)</label>
-                <input type="text" id="display_initial_balance" autocomplete="off" placeholder="0" class="w-full text-xs p-3 bg-slate-50 border border-slate-200 rounded-2xl font-bold font-mono focus:outline-none focus:border-indigo-500" oninput="formatRupiah(this, 'raw_initial_balance')">
-                <input type="hidden" name="initial_balance" id="raw_initial_balance" value="0">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Saldo awal per cabang</label>
+                <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                    Server baru tersedia untuk setiap cabang dengan saldo Rp0.
+                </p>
             </div>
             <div class="flex space-x-2 pt-2">
                 <button type="button" onclick="document.getElementById('modalAddServer').classList.add('hidden')" class="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-3 rounded-2xl cursor-pointer transition">Batal</button>
@@ -378,11 +384,6 @@
         let displayVal = document.getElementById('display_amount').value;
         let rawVal = displayVal.replace(/\./g, '');
         document.getElementById('raw_amount').value = rawVal;
-    }
-    function prepareServerForm(form) {
-        let displayVal = document.getElementById('display_initial_balance').value;
-        let rawVal = displayVal ? displayVal.replace(/\./g, '') : '0';
-        document.getElementById('raw_initial_balance').value = rawVal;
     }
 </script>
 @endsection

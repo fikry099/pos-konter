@@ -217,7 +217,7 @@ class ReturnController extends Controller
                 'returned_total' => $returnedTotal,
                 'replacement_total' => $replacementTotal,
                 'price_difference' => $priceDifference,
-                'payment_method' => $request->payment_method ?? 'cash',
+                'payment_method' => 'cash',
                 'reason' => $request->reason ?? 'Penukaran barang customer',
             ]);
 
